@@ -56,6 +56,16 @@ export default function Resources() {
       <p className="mt-4 text-xs text-muted-foreground break-all" dir="ltr">
         {TEACHER_RESOURCES_DRIVE_URL}
       </p>
+      <div className="mt-8">
+        <a
+          href="https://virus-explorer-95da1ae9.base44.app"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-md hover:bg-primary/90 transition-colors"
+        >
+          אתר הווירוסים
+        </a>
+      </div>
       <Link to="/" className="mt-10 inline-block text-sm text-primary underline">
         חזרה לדף הבית
       </Link>

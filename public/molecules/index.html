@@ -89,6 +89,8 @@
     <p id="qr-landing-unsupported" class="qr-landing-unsupported" hidden>
       המכשיר או הדפדפן הנוכחיים אינם תומכים ב-AR — אפשר לצפות במודל התלת-ממדי כאן למעלה.
     </p>
+    <!-- מחשב בלבד (.desktop-only): קוד QR לפתיחת הרצף הנוכחי ב-AR בטלפון — phone-ar-qr.js -->
+    <button type="button" class="qr-ar-button phone-ar-open desktop-only">הצג ב-AR בטלפון</button>
     <button type="button" id="qr-landing-continue" class="qr-landing-continue">המשך לבניית השרשרת</button>
 
     <!-- "המשך בניית השרשרת": האזור הזה תמיד קיים במסך הנחיתה (לא רק
@@ -302,6 +304,8 @@
       >
         <button slot="ar-button" id="ar-button" class="ar-button" hidden>הצג ב-AR</button>
       </model-viewer>
+      <!-- מחשב בלבד (.desktop-only): אין AR במחשב, אז במקום "הצג ב-AR" — קוד QR לטלפון -->
+      <button type="button" class="phone-ar-button phone-ar-open desktop-only">הצג ב-AR בטלפון</button>
       <p id="ar-ready-message" class="ar-ready-message" hidden>המודל מוכן ל-AR — לחצו על "הצג ב-AR" ואשרו שימוש במצלמה.</p>
       <p id="ar-missing-message" class="ar-missing-message" hidden>קובץ AR חסר לחומצה הזו.</p>
       <p id="ar-unsupported-sequence-message" class="ar-missing-message" hidden>
@@ -358,6 +362,21 @@
 
 </div>
 
+<!-- חלון קוד QR ל-AR בטלפון (מחשב בלבד) — phone-ar-qr.js -->
+<dialog id="phone-ar-dialog" class="phone-ar-dialog" aria-labelledby="phone-ar-title">
+  <div class="phone-ar-card">
+    <h2 id="phone-ar-title" class="phone-ar-title">פתיחה ב-AR בטלפון</h2>
+    <p id="phone-ar-name" class="phone-ar-name" dir="ltr"></p>
+    <p class="phone-ar-text">במחשב אין AR, אבל המודל מוצג בתלת-ממד כאן במסך. כדי לראות אותו ב-AR, סרקו את הקוד במצלמה של הטלפון.</p>
+    <p id="phone-ar-empty-note" class="phone-ar-note" hidden>עדיין אין רצף. בחרו חומצת אמינו אחת לפחות ונסו שוב.</p>
+    <div id="phone-ar-qr" class="phone-ar-qr"></div>
+    <p id="phone-ar-url" class="phone-ar-url" dir="ltr"></p>
+    <p id="phone-ar-custom-note" class="phone-ar-note" hidden>לרצף שנבנה באופן חופשי אין קובץ AR קבוע: באנדרואיד זמין "AR חי", ובאייפון יוצג המודל בתלת-ממד בלבד.</p>
+    <p id="phone-ar-local-note" class="phone-ar-note" hidden>זו כתובת מקומית (localhost), והטלפון לא יוכל לפתוח אותה. הקוד יעבוד באתר החי.</p>
+    <button type="button" id="phone-ar-close" class="qr-ar-button qr-ar-button-secondary">סגירה</button>
+  </div>
+</dialog>
+
 <script src="vendor/3dmol-min.js"></script>
 <!-- type="module": vendor/model-viewer.min.js הוא build מסוג ES module
      (מסתיים ב-export{...} אמיתי) — כ-<script> רגיל זו שגיאת תחביר
@@ -380,5 +399,7 @@
 <script src="webxr-ar.js"></script>
 <script src="app.js"></script>
 <script src="qr-scanner.js"></script>
+<script src="vendor/qrcode-generator.js"></script>
+<script src="phone-ar-qr.js"></script>
 </body>
 </html>

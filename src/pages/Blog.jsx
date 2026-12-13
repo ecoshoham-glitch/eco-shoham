@@ -7,6 +7,19 @@ import BlogGrid from '../components/blog/BlogGrid';
 
 export const ALL_POSTS = [
   {
+    id: 11,
+    image: '/images/workshop_browning_melanin.jpg',
+    category: 'מחקר',
+    categoryColor: 'bg-secondary/10 text-secondary',
+    emoji: '🔬',
+    title: 'מה אומר המחקר העדכני על מודלים מודפסים בתלת-ממד?',
+    excerpt: 'שישה מחקרים מהשנים האחרונות בדקו מה קורה כשתלמידים לומדים מתמטיקה, ביולוגיה, כימיה ופיזיקה עם מודלים מודפסים בתלת-ממד: הישגים, זכירה, הבנה מרחבית ומה התלמידים עצמם אומרים.',
+    source: 'Education and Information Technologies, CBE-LSE, J. Chem. Educ., BAMBEd, Frontiers in Education, CERME13',
+    readTime: '9 דקות קריאה',
+    date: '2026-12-13',
+    featured: true,
+  },
+  {
     id: 10,
     image: '/images/7815f88c1_generated_image.png',
     category: 'פדגוגיה',

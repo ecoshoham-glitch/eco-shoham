@@ -1,14 +1,23 @@
 import React, { useState, useEffect } from "react";
 import { Zap, Clock, Sparkles, TrendingUp, AlertTriangle, ArrowLeft } from "lucide-react";
-import { getFormFields, addSubmission, sendToGoogleSheet, sendWhatsAppNotification } from "@/lib/formSubmissions";
+import { getFormFields, addSubmission, sendToGoogleSheet } from "@/lib/formSubmissions";
+import { isValidIsraeliPhone, formatIsraeliPhone, ISRAELI_PHONE_ERROR } from "@/lib/israeliPhone";
 
 const RETURNING_USER_KEY = 'ecoshoham_chat_user';
+const CONTACT_PHONE = '050-3366993';
+const CONTACT_PHONE_INTL = '972503366993';
+
+// tel fields that hold a phone number (not e.g. institutionCode, which is also type tel)
+const isPhoneField = (f) => f.type === 'tel' && /phone/i.test(f.id);
 
 export default function UrgencyOffer() {
   const [fields, setFields] = useState([]);
   const [formData, setFormData] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [sending, setSending] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [confirming, setConfirming] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
 
   useEffect(() => {
     const f = getFormFields();
@@ -40,60 +49,104 @@ export default function UrgencyOffer() {
   }, []);
 
   const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    if (errors[name]) setErrors({ ...errors, [name]: undefined });
+    // Any edit cancels a pending "is this your number?" confirmation
+    if (confirming) setConfirming(false);
+    if (sendFailed) setSendFailed(false);
   };
 
+  const validatePhoneField = (field) => {
+    const value = formData[field.id];
+    if (value && isPhoneField(field) && !isValidIsraeliPhone(value)) {
+      setErrors(prev => ({ ...prev, [field.id]: ISRAELI_PHONE_ERROR }));
+    }
+  };
+
+  // Step 1: validate, then ask the teacher to confirm their phone number
   const handleSubmit = (e) => {
     e.preventDefault();
+    setSendFailed(false);
 
     // Validate required fields
-    const missing = fields.filter(f => f.required && !formData[f.id]);
+    const missing = fields.filter(f => f.required && !String(formData[f.id] || '').trim());
     if (missing.length) {
       alert(`נא למלא את כל השדות:\n${missing.map(f => '• ' + f.label).join('\n')}`);
       return;
     }
 
+    const newErrors = {};
+
     // Validate email format
-    const emailFields = fields.filter(f => f.type === 'email');
-    for (const f of emailFields) {
+    fields.filter(f => f.type === 'email').forEach(f => {
       if (formData[f.id] && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData[f.id])) {
-        alert(`כתובת מייל לא תקינה בשדה "${f.label}". נדרש פורמט: example@domain.com`);
-        return;
+        newErrors[f.id] = 'כתובת מייל לא תקינה. נדרש פורמט: example@domain.com';
       }
+    });
+
+    // Validate phone fields (Israeli numbers only) and other numeric fields
+    fields.filter(f => f.type === 'tel').forEach(f => {
+      const value = formData[f.id];
+      if (!value) return;
+      if (isPhoneField(f)) {
+        if (!isValidIsraeliPhone(value)) newErrors[f.id] = ISRAELI_PHONE_ERROR;
+      } else if (!/^[\d\-\s]+$/.test(value)) {
+        newErrors[f.id] = 'יש להזין מספרים בלבד';
+      }
+    });
+
+    setErrors(newErrors);
+    const firstBad = fields.find(f => newErrors[f.id]);
+    if (firstBad) {
+      const el = document.querySelector(`#urgency-offer [name="${firstBad.id}"]`);
+      if (el) el.focus();
+      return;
     }
 
-    // Validate phone/number fields
-    const telFields = fields.filter(f => f.type === 'tel');
-    for (const f of telFields) {
-      if (formData[f.id] && !/^[\d\-\+\(\)\s]+$/.test(formData[f.id])) {
-        alert(`השדה "${f.label}" חייב להכיל מספרים בלבד`);
-        return;
-      }
+    if (formData.phone) {
+      setConfirming(true);
+    } else {
+      sendForm();
     }
+  };
 
+  const handleFixPhone = () => {
+    setConfirming(false);
+    const el = document.querySelector('#urgency-offer [name="phone"]');
+    if (el) { el.focus(); el.select && el.select(); }
+  };
+
+  // Step 2: send and wait for the script's answer before showing success
+  const sendForm = async () => {
+    setConfirming(false);
+    setSendFailed(false);
     setSending(true);
 
-    // 1. Save to dashboard (localStorage) — immediately available in admin
-    addSubmission(formData);
+    // Send phone numbers in one consistent format (050-1234567)
+    const data = { ...formData };
+    fields.filter(isPhoneField).forEach(f => {
+      if (data[f.id]) data[f.id] = formatIsraeliPhone(data[f.id]);
+    });
 
-    // 2. Send to Google Sheet
-    sendToGoogleSheet(formData);
+    const result = await sendToGoogleSheet(data);
+    setSending(false);
 
-    // 3. Save returning user info
+    if (!result.ok) {
+      setSendFailed(true);
+      return;
+    }
+
+    addSubmission(data);
     try {
       localStorage.setItem(RETURNING_USER_KEY, JSON.stringify({
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        phone: formData.phone,
-        school: formData.school,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        phone: data.phone,
+        school: data.school,
         formCompleted: true,
       }));
     } catch (e) {}
-
-    // 4. Send automatic WhatsApp notification to admin (via CallMeBot)
-    sendWhatsAppNotification(formData);
-
-    setSending(false);
     setSubmitted(true);
   };
 
@@ -166,19 +219,27 @@ export default function UrgencyOffer() {
           {/* Text/Tel/Email inputs */}
           <div className="grid sm:grid-cols-2 gap-3 mb-4">
             {textFields.map(field => (
-              <input
-                key={field.id}
-                type={field.type}
-                name={field.id}
-                placeholder={field.placeholder || field.label + (field.required ? ' *' : '')}
-                value={formData[field.id] || ''}
-                onChange={handleInputChange}
-                dir={field.type === 'email' ? 'ltr' : 'rtl'}
-                inputMode={field.type === 'tel' ? 'numeric' : field.type === 'email' ? 'email' : 'text'}
-                pattern={field.type === 'tel' ? '[0-9\\-\\+\\(\\)\\s]*' : undefined}
-                className={`px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-accent ${field.type === 'email' ? 'text-left placeholder:text-right' : 'text-right'}`}
-                required={field.required}
-              />
+              <div key={field.id} className="flex flex-col">
+                <input
+                  type={field.type}
+                  name={field.id}
+                  placeholder={field.placeholder || field.label + (field.required ? ' *' : '')}
+                  value={formData[field.id] || ''}
+                  onChange={handleInputChange}
+                  onBlur={() => validatePhoneField(field)}
+                  dir={field.type === 'email' || field.type === 'tel' ? 'ltr' : 'rtl'}
+                  inputMode={field.type === 'tel' ? 'tel' : field.type === 'email' ? 'email' : 'text'}
+                  aria-invalid={errors[field.id] ? 'true' : undefined}
+                  aria-describedby={errors[field.id] ? `${field.id}-error` : undefined}
+                  className={`px-4 py-2 rounded-lg border focus:outline-none focus:ring-2 focus:ring-accent ${errors[field.id] ? 'border-red-500 bg-red-50' : 'border-gray-300'} ${field.type === 'email' ? 'text-left placeholder:text-right' : field.type === 'tel' ? 'text-right placeholder:text-right' : 'text-right'}`}
+                  required={field.required}
+                />
+                {errors[field.id] && (
+                  <p id={`${field.id}-error`} role="alert" className="mt-1 text-xs sm:text-sm text-red-600 text-right">
+                    {errors[field.id]}
+                  </p>
+                )}
+              </div>
             ))}
           </div>
 
@@ -214,21 +275,58 @@ export default function UrgencyOffer() {
                 <p className="text-secondary font-bold text-lg mb-1">הפרטים נשלחו בהצלחה!</p>
                 <p className="text-sm text-foreground/60">נחזור אליכם בהקדם. תודה!</p>
                 <button
-                  onClick={() => { setSubmitted(false); setFormData(Object.fromEntries(fields.map(f => [f.id, '']))); }}
+                  onClick={() => { setSubmitted(false); setErrors({}); setFormData(Object.fromEntries(fields.map(f => [f.id, '']))); }}
                   className="mt-3 text-sm text-primary hover:underline"
                 >
                   שלח טופס נוסף
                 </button>
               </div>
+            ) : confirming ? (
+              <div className="bg-primary/5 border border-primary/30 rounded-xl p-4 text-center" role="dialog" aria-live="polite">
+                <p className="text-foreground font-bold text-base sm:text-lg mb-3">
+                  המספר שלך הוא <span dir="ltr" className="whitespace-nowrap">{formatIsraeliPhone(formData.phone)}</span>, נכון?
+                </p>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button
+                    onClick={sendForm}
+                    className="inline-flex items-center gap-2 bg-accent hover:bg-accent/90 text-accent-foreground font-bold rounded-full px-6 py-3 shadow-lg min-h-[44px] touch-manipulation"
+                  >
+                    כן, שלח
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={handleFixPhone}
+                    className="inline-flex items-center gap-2 bg-white border border-gray-300 hover:bg-gray-50 text-foreground font-bold rounded-full px-6 py-3 min-h-[44px] touch-manipulation"
+                  >
+                    לא, אתקן
+                  </button>
+                </div>
+              </div>
             ) : (
-              <button
-                onClick={handleSubmit}
-                disabled={sending}
-                className="inline-flex items-center gap-2 bg-accent hover:bg-accent/90 active:bg-accent/80 text-accent-foreground font-bold rounded-full px-8 sm:px-10 py-3 sm:py-4 text-sm sm:text-lg shadow-xl shadow-accent/30 hover:shadow-2xl transition-all duration-300 cursor-pointer touch-manipulation min-h-[48px] disabled:opacity-50"
-              >
-                {sending ? 'שולח...' : 'שלח'}
-                <ArrowLeft className="w-5 h-5" />
-              </button>
+              <>
+                {sendFailed && (
+                  <div className="bg-red-50 border border-red-300 rounded-xl p-4 mb-4 text-center" role="alert">
+                    <p className="text-red-700 font-bold mb-1 inline-flex items-center gap-2">
+                      <AlertTriangle className="w-5 h-5" />
+                      לא הצלחנו לשלוח את הפרטים
+                    </p>
+                    <p className="text-sm text-foreground/80">
+                      אפשר לנסות שוב, או לפנות אלינו ישירות בטלפון / וואטסאפ:{' '}
+                      <a href={`tel:${CONTACT_PHONE}`} dir="ltr" className="font-bold text-primary underline whitespace-nowrap">{CONTACT_PHONE}</a>
+                      {' · '}
+                      <a href={`https://wa.me/${CONTACT_PHONE_INTL}`} target="_blank" rel="noopener noreferrer" className="font-bold text-primary underline">וואטסאפ</a>
+                    </p>
+                  </div>
+                )}
+                <button
+                  onClick={handleSubmit}
+                  disabled={sending}
+                  className="inline-flex items-center gap-2 bg-accent hover:bg-accent/90 active:bg-accent/80 text-accent-foreground font-bold rounded-full px-8 sm:px-10 py-3 sm:py-4 text-sm sm:text-lg shadow-xl shadow-accent/30 hover:shadow-2xl transition-all duration-300 cursor-pointer touch-manipulation min-h-[48px] disabled:opacity-50"
+                >
+                  {sending ? 'שולח...' : sendFailed ? 'נסו שוב' : 'שלח'}
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+              </>
             )}
           </div>
         </div>

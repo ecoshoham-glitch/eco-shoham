@@ -19,25 +19,25 @@ const DEFAULT_FIELDS = [
   { id: 'contactEmail', label: 'מייל של איש הקשר', type: 'email', required: true, placeholder: 'מייל של איש הקשר *' },
   { id: 'school', label: 'שם בית הספר', type: 'text', required: true, placeholder: 'שם בית הספר *' },
   { id: 'schoolLocation', label: 'מיקום ביה״ס', type: 'text', required: true, placeholder: 'מיקום ביה״ס *' },
-  { id: 'schoolPhone', label: 'מס׳ טלפון של בית הספר', type: 'tel', required: true, placeholder: 'מס׳ טלפון של בית הספר *' },
-  { id: 'institutionCode', label: 'סמל מוסד', type: 'tel', required: true, placeholder: 'סמל מוסד *' },
-  { id: 'kitType', label: 'סוג ערכה', type: 'select', required: true, placeholder: 'בחרו סוג ערכה *', options: [
+  { id: 'schoolPhone', label: 'מס׳ טלפון של בית הספר', type: 'tel', required: false, placeholder: 'מס׳ טלפון של בית הספר' },
+  { id: 'institutionCode', label: 'סמל מוסד', type: 'tel', required: false, placeholder: 'סמל מוסד' },
+  { id: 'kitType', label: 'סוג ערכה', type: 'select', required: false, placeholder: 'בחרו סוג ערכה', options: [
     'ערכה A - לכיתות של כ-23 תלמידים',
     'ערכה B - לכיתות של כ-32 תלמידים',
     'בשתי הערכות'
   ]},
-  { id: 'timing', label: 'למתי צריכים את הערכה', type: 'select', required: true, placeholder: 'בחרו מועד *', options: [
+  { id: 'timing', label: 'למתי צריכים את הערכה', type: 'select', required: false, placeholder: 'בחרו מועד', options: [
     'לשבוע הראשון של תשפ״ז',
     'מיד אחרי סוכות',
     'עד חנוכה'
   ]},
-  { id: 'payment', label: 'צורת תשלום', type: 'select', required: true, placeholder: 'בחרו צורת תשלום *', options: [
+  { id: 'payment', label: 'צורת תשלום', type: 'select', required: false, placeholder: 'בחרו צורת תשלום', options: [
     'דרך גפ״ן',
     'דרך תקציב ביה״ס',
     'דרך תקציב מגמה',
     'דרך תקציב מעבדות'
   ]},
-  { id: 'workshopInterest', label: 'מעוניינים בסדנא בית ספרית?', type: 'select', required: true, placeholder: 'בחרו *', options: [
+  { id: 'workshopInterest', label: 'מעוניינים בסדנא בית ספרית?', type: 'select', required: false, placeholder: 'בחרו', options: [
     'כן, מעוניינים',
     'לא כרגע',
     'רוצה לשמוע עוד פרטים'
@@ -84,59 +84,51 @@ export function deleteSubmission(id) {
   return submissions;
 }
 
-export function sendToGoogleSheet(formData) {
+const SUBMIT_TIMEOUT_MS = 30000;
+
+// Sends the registration form to the Apps Script and waits for its JSON answer.
+// Resolves to { ok: true } only when the script confirms it saved the lead
+// (to the sheet and/or by email); otherwise { ok: false, error }.
+//
+// - Content-Type text/plain keeps this a "simple" CORS request (no preflight,
+//   which Apps Script can't answer), so the response is readable.
+// - keepalive lets the request finish even if the teacher closes the tab.
+//   (Body limit is 64KB; we send only field id+label, far below that.)
+// - WhatsApp/email notifications are sent by the Apps Script itself, so no
+//   API key lives in the browser.
+export async function sendToGoogleSheet(formData) {
   if (!GOOGLE_SCRIPT_URL) {
-    console.warn('Google Script URL not configured. Set GOOGLE_SCRIPT_URL in formSubmissions.js');
-    return Promise.resolve(false);
+    return { ok: false, error: 'GOOGLE_SCRIPT_URL not configured' };
   }
 
-  const fields = getFormFields();
-  const payload = {
-    fields: fields,
-    values: formData,
-  };
+  const fields = getFormFields().map(({ id, label }) => ({ id, label }));
+  const payload = { type: 'form', fields, values: formData };
 
-  return fetch(GOOGLE_SCRIPT_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-    .then(() => true)
-    .catch((err) => {
-      console.error('Failed to send to Google Sheet:', err);
-      return false;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS) : null;
+
+  try {
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+      redirect: 'follow',
+      signal: controller ? controller.signal : undefined,
     });
-}
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
 
-export function sendWhatsAppNotification(formData) {
-  if (!CALLMEBOT_API_KEY) {
-    console.warn('CallMeBot API key not configured. Set CALLMEBOT_API_KEY in formSubmissions.js');
-    return Promise.resolve(false);
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    // New script answers { success, sheet, email, whatsapp }; the old one { success }.
+    if (data && data.success === true) return { ok: true, data };
+    return { ok: false, error: (data && data.error) || 'unexpected response', data };
+  } catch (err) {
+    console.error('Failed to send registration form:', err);
+    return { ok: false, error: err && err.name === 'AbortError' ? 'timeout' : String(err) };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-
-  const name = `${formData.firstName || ''} ${formData.lastName || ''}`.trim() || 'לא צוין';
-  const phone = formData.phone || 'לא צוין';
-  const school = formData.school || 'לא צוין';
-  const kit = formData.kitType || 'לא צוין';
-  const payment = formData.payment || 'לא צוין';
-  const isGapan = payment.includes('גפ') ? 'כן' : 'לא';
-
-  const message = `📋 הזמנה חדשה מהאתר!
-👤 ${name}
-📱 ${phone}
-🏫 ${school}
-📦 ${kit}
-💳 גפ״ן: ${isGapan}`;
-
-  const url = `https://api.callmebot.com/whatsapp.php?phone=${CALLMEBOT_PHONE}&text=${encodeURIComponent(message)}&apikey=${CALLMEBOT_API_KEY}`;
-
-  return fetch(url, { mode: 'no-cors' })
-    .then(() => true)
-    .catch((err) => {
-      console.error('Failed to send WhatsApp notification:', err);
-      return false;
-    });
 }
 
 // Send chatbot form data to Google Sheets via Apps Script and save locally for admin page

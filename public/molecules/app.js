@@ -259,9 +259,25 @@ function initSequenceFromUrl() {
   window.history.replaceState({}, '', url);
 
   if (!seqEntry) {
+    // רצף חופשי (למשל gly-ser-phe) — נוצר ע"י קוד ה-QR "הצג ב-AR בטלפון"
+    // במחשב (phone-ar-qr.js). מתקבל רק אם כל החלקים הם קודי חומצות מוכרים
+    // ובאורך המותר; אחרת אותה הודעת שגיאה כמו קודם. גם חומצה בודדת (?sequence=gly)
+    // מתקבלת — בניגוד ל-?aa=, שמוסיף לרצף השמור, כאן הרצף מוחלף במדויק.
+    // רצפי-הדוגמה בעלי-השם
+    // (AR_SEQUENCES) ממשיכים לעבור במסלול הקיים למטה בלי שינוי.
+    const ids = normalized.split('-').map((code) => AMINO_ACID_URL_CODES[code]);
+    const isValidCustom = ids.length >= 1 && ids.length <= MAX_SEQUENCE_LENGTH &&
+      ids.every((id) => id && AMINO_ACIDS[id]);
+    if (isValidCustom) {
+      sequence = ids;
+      render();
+      renderPeptide(sequence);
+      enterArForCurrentSequence();
+      return true;
+    }
     showChemistryError(
       'רצף לא מוכר בכתובת: "' + rawSequence + '". ' +
-      'רצפים נתמכים כרגע: gly-gly. אפשר לבנות רצף ידנית מהכפתורים למטה.'
+      'רצף נתמך הוא קודי חומצות (gly, ala, ser, phe) מופרדים במקף, למשל gly-ala-ser. אפשר לבנות רצף ידנית מהכפתורים למטה.'
     );
     return true;
   }
