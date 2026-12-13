@@ -46,3 +46,6 @@ Gemini_Generated_Image_*.jpeg
 
 # הגדרות הרשאה מקומיות של Claude Code — אישית לפי המכשיר, לא חלק מהאתר
 .claude/settings.local.json
+
+# Local Netlify folder
+.netlify

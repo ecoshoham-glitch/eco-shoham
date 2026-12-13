@@ -41,6 +41,14 @@ const officialLetters = [
 
 const STATIC_TESTIMONIALS = [
   {
+    id: 4,
+    name: 'גלעד ברט',
+    title: 'רכז מגמת ביולוגיה, עירוני ב׳ רבין, מודיעין',
+    image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=GiladBart&accessories=prescription02&accessoriesProbability=100&skinColor=edb98a',
+    text: 'המשחק המחיש לתלמידים באופן מוחשי וחווייתי את תהליכי התעתוק והתרגום. דווקא ביום שבו המקרן לא פעל ולא יכולנו להציג סרטון, המשחק הוכיח עד כמה עזרים חזותיים ופעילים חיוניים לתפיסת מושגים מופשטים ומורכבים בביולוגיה. התלמידים היו מעורבים, הבינו את שלבי התהליך לעומק והפיקו ממנו המון!',
+    rating: 5,
+  },
+  {
     id: 1,
     name: 'עמוס גרין',
     title: 'מורה כימיה, בית ספר בן גוריון',

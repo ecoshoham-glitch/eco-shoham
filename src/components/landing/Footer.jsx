@@ -54,6 +54,11 @@ export default function Footer() {
                 </a>
               </li>
               <li>
+                <a href="https://virus-explorer-95da1ae9.base44.app" target="_blank" rel="noopener noreferrer" className="text-primary-foreground/70 hover:text-secondary transition-colors text-sm">
+                  אתר הווירוסים
+                </a>
+              </li>
+              <li>
                 <a href="mailto:ecoshoham@gmail.com" className="text-primary-foreground/70 hover:text-secondary transition-colors text-sm">
                   צור קשר
                 </a>
