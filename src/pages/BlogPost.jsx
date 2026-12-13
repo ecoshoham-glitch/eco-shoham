@@ -210,8 +210,8 @@ const FULL_CONTENT = {
       {
         type: 'sources',
         items: [
-          { label: 'Edutopia: The Role of the Teacher as Facilitator', href: 'https://www.edutopia.org/active-learning' },
-          { label: 'Harvard Education Review: Student-Centered Learning', href: 'https://hepg.org/her-home/home' },
+          { label: 'Edutopia: Instructional Shifts for Student-Led Learning (Tucker & Novak, 2024)', href: 'https://www.edutopia.org/article/instructional-shifts-student-led-learning/' },
+          { label: 'Harvard Education Press: Student-Centered Learning (Nave, 2015)', href: 'https://hep.gse.harvard.edu/9781612508214/student-centered-learning/' },
         ],
       },
     ],

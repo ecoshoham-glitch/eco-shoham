@@ -124,7 +124,7 @@ export const ALL_POSTS = [
     title: 'מורה כמנחה: שינוי תפקיד המורה בעידן הלמידה הפעילה',
     excerpt: 'כיצד הגישה הפדגוגית של למידה פעילה משנה את תפקיד המורה ממרצה לחוויה ללמידה? מדריך מעשי למורים שרוצים לאמץ שינוי.',
     source: 'Edutopia',
-    sourceUrl: 'https://www.edutopia.org/active-learning',
+    sourceUrl: 'https://www.edutopia.org/article/instructional-shifts-student-led-learning/',
     readTime: '4 דקות קריאה',
     date: '2026-01-15',
     featured: false,

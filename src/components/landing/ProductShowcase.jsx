@@ -91,7 +91,7 @@ const products = [
       '/images/workshop_IMG_8643.jpg',
       '/images/workshop_IMG_8640.jpg',
       '/images/workshop_IMG_8641.jpg',
-      '/images/Gemini_Generated_Image_.png',
+      '/images/enzymatic-browning-infographic.png',
       '/images/workshop_browning_melanin.jpg',
     ],
     badge: 'חדש',
