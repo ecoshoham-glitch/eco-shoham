@@ -227,6 +227,74 @@ export function clearSubmissions() {
   localStorage.removeItem(SUBMISSIONS_KEY);
 }
 
+// ─── Testimonials via Apps Script ────────────────────────
+
+export async function sendTestimonialToSheet(values) {
+  if (!GOOGLE_SCRIPT_URL) return { ok: false, error: 'GOOGLE_SCRIPT_URL not configured' };
+  const payload = { type: 'testimonial', values };
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+      redirect: 'follow',
+      signal: controller ? controller.signal : undefined,
+    });
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (data && data.success) return { ok: true };
+    return { ok: false, error: (data && data.error) || 'unexpected response' };
+  } catch (err) {
+    return { ok: false, error: err && err.name === 'AbortError' ? 'timeout' : String(err) };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function updateTestimonialInSheet(id, status) {
+  if (!GOOGLE_SCRIPT_URL) return { ok: false, error: 'not configured' };
+  const payload = { type: 'update_testimonial', id, status };
+  try {
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+    });
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function fetchApprovedTestimonials() {
+  if (!GOOGLE_SCRIPT_URL) return [];
+  try {
+    const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=testimonials`, { redirect: 'follow' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPendingTestimonials() {
+  if (!GOOGLE_SCRIPT_URL) return [];
+  try {
+    const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=pending`, { redirect: 'follow' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
 export function exportToExcel(submissions, fields) {
   if (!submissions.length) return;
 

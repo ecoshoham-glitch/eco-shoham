@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle2, XCircle, Star, Loader2, ShieldCheck, ShieldAlert, Home, Pencil, LogIn, Eye, EyeOff, UserPlus, Trash2, Download, FileSpreadsheet, Settings, Plus, GripVertical, X, ChevronRight, ChevronLeft } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { getSubmissions, clearSubmissions, deleteSubmission, exportToExcel, getFormFields, saveFormFields, resetFormFields } from '@/lib/formSubmissions';
+import { getSubmissions, clearSubmissions, deleteSubmission, exportToExcel, getFormFields, saveFormFields, resetFormFields, fetchPendingTestimonials, fetchApprovedTestimonials, updateTestimonialInSheet } from '@/lib/formSubmissions';
 
 function StarRating({ rating }) {
   return (
@@ -401,8 +401,8 @@ export default function AdminPage() {
     setLoading(true);
     try {
       const [p, a] = await Promise.all([
-        base44.entities.PendingTestimonial.filter({ status: 'pending' }, '-created_date'),
-        base44.entities.Testimonial.list('-created_date', 50)
+        fetchPendingTestimonials(),
+        fetchApprovedTestimonials(),
       ]);
       setPending(p);
       setApproved(a);
@@ -432,13 +432,7 @@ export default function AdminPage() {
   const handleApprove = async (item) => {
     setActionLoading(item.id + '_approve');
     try {
-      await base44.entities.Testimonial.create({
-        author_name: item.author_name,
-        title: item.title || '',
-        text: item.text,
-        rating: item.rating || 5
-      });
-      await base44.entities.PendingTestimonial.update(item.id, { status: 'approved' });
+      await updateTestimonialInSheet(item.id, 'מאושר');
       await load();
     } catch (err) {
       console.error('Failed to approve testimonial:', err);
@@ -450,7 +444,7 @@ export default function AdminPage() {
   const handleReject = async (item) => {
     setActionLoading(item.id + '_reject');
     try {
-      await base44.entities.PendingTestimonial.update(item.id, { status: 'rejected' });
+      await updateTestimonialInSheet(item.id, 'נדחה');
       setPending(prev => prev.filter(p => p.id !== item.id));
     } catch (err) {
       console.error('Failed to reject testimonial:', err);
@@ -460,7 +454,7 @@ export default function AdminPage() {
   };
 
   const handleDeleteApproved = async (id) => {
-    await base44.entities.Testimonial.delete(id);
+    await updateTestimonialInSheet(id, 'נדחה');
     setApproved(prev => prev.filter(t => t.id !== id));
   };
 
@@ -677,7 +671,11 @@ export default function AdminPage() {
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div>
                         <p className="font-bold text-primary">{item.author_name}</p>
-                        {item.title && <p className="text-xs text-muted-foreground">{item.title}</p>}
+                        {(item.role || item.school) && (
+                          <p className="text-xs text-muted-foreground">
+                            {[item.role, item.school].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
                       </div>
                       <StarRating rating={item.rating || 5} />
                     </div>
@@ -723,7 +721,11 @@ export default function AdminPage() {
                 <div key={item.id} className="bg-white rounded-2xl border border-secondary/20 shadow-sm p-4">
                   <Badge className="bg-secondary/10 text-secondary border-secondary/20 text-xs mb-2">מפורסם</Badge>
                   <p className="font-bold text-primary text-sm">{item.author_name}</p>
-                  {item.title && <p className="text-xs text-muted-foreground mb-1">{item.title}</p>}
+                  {(item.role || item.school) && (
+                    <p className="text-xs text-muted-foreground mb-1">
+                      {[item.role, item.school].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className="text-xs text-foreground/70 leading-relaxed line-clamp-3 mt-1">"{item.text}"</p>
                   <button onClick={() => handleDeleteApproved(item.id)} className="mt-3 text-xs text-destructive hover:underline">
                     הסר

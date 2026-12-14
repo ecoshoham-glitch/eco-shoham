@@ -1,21 +1,27 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
+import { sendTestimonialToSheet } from '@/lib/formSubmissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { X, Star, Loader2, CheckCircle2 } from 'lucide-react';
+import { X, Star, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function SubmitTestimonialModal({ onClose }) {
-  const [form, setForm] = useState({ author_name: '', title: '', text: '', rating: 5 });
+  const [form, setForm] = useState({ author_name: '', role: '', school: '', text: '', rating: 5 });
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    await base44.entities.PendingTestimonial.create({ ...form, status: 'pending' });
+    setError('');
+    const result = await sendTestimonialToSheet(form);
     setLoading(false);
-    setDone(true);
+    if (result.ok) {
+      setDone(true);
+    } else {
+      setError('שגיאה בשליחה, נסו שוב או פנו אלינו ישירות.');
+    }
   };
 
   return (
@@ -51,22 +57,43 @@ export default function SubmitTestimonialModal({ onClose }) {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold mb-1.5">שם מלא *</label>
+                <Input
+                  value={form.author_name}
+                  onChange={e => setForm({ ...form, author_name: e.target.value })}
+                  placeholder="ישראל ישראלי"
+                  required
+                  className="rounded-xl"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5">שם מלא *</label>
-                  <Input value={form.author_name} onChange={e => setForm({...form, author_name: e.target.value})} placeholder="ישראל ישראלי" required className="rounded-xl" />
+                  <label className="block text-sm font-semibold mb-1.5">תפקיד</label>
+                  <Input
+                    value={form.role}
+                    onChange={e => setForm({ ...form, role: e.target.value })}
+                    placeholder="מורה ביולוגיה"
+                    className="rounded-xl"
+                  />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold mb-1.5">תפקיד / בית ספר</label>
-                  <Input value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder='מורה ביולוגיה, תיכון...' className="rounded-xl" />
+                  <label className="block text-sm font-semibold mb-1.5">בית ספר</label>
+                  <Input
+                    value={form.school}
+                    onChange={e => setForm({ ...form, school: e.target.value })}
+                    placeholder="תיכון רמת גן"
+                    className="rounded-xl"
+                  />
                 </div>
               </div>
 
               <div>
                 <label className="block text-sm font-semibold mb-1.5">דירוג</label>
                 <div className="flex gap-1">
-                  {[1,2,3,4,5].map(i => (
-                    <button type="button" key={i} onClick={() => setForm({...form, rating: i})}>
+                  {[1, 2, 3, 4, 5].map(i => (
+                    <button type="button" key={i} onClick={() => setForm({ ...form, rating: i })}>
                       <Star className={`w-6 h-6 transition-colors ${i <= form.rating ? 'fill-accent text-accent' : 'text-muted-foreground'}`} />
                     </button>
                   ))}
@@ -77,13 +104,20 @@ export default function SubmitTestimonialModal({ onClose }) {
                 <label className="block text-sm font-semibold mb-1.5">ההמלצה שלכם *</label>
                 <textarea
                   value={form.text}
-                  onChange={e => setForm({...form, text: e.target.value})}
+                  onChange={e => setForm({ ...form, text: e.target.value })}
                   placeholder="שתפו את הניסיון שלכם עם מודלי ECOShoham..."
                   required
                   rows={4}
                   className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
                 />
               </div>
+
+              {error && (
+                <div className="flex items-center gap-2 text-destructive text-sm">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {error}
+                </div>
+              )}
 
               <Button type="submit" disabled={loading} className="w-full bg-secondary text-white rounded-xl py-5 font-bold">
                 {loading ? <><Loader2 className="w-4 h-4 animate-spin ml-2" />שולח...</> : 'שלחו המלצה'}

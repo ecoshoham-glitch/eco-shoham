@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { base44 } from '@/api/base44Client';
+import { fetchApprovedTestimonials } from '@/lib/formSubmissions';
 import SubmitTestimonialModal from './SubmitTestimonialModal';
 import { FileText, ExternalLink, Building2, Star, Quote } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -114,7 +114,7 @@ export default function TestimonialsSection() {
   const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
-    base44.entities.Testimonial.list('-created_date', 20).then(setDynamicTestimonials);
+    fetchApprovedTestimonials().then(setDynamicTestimonials);
   }, []);
 
   const allTestimonials = [
@@ -122,10 +122,10 @@ export default function TestimonialsSection() {
     ...dynamicTestimonials.map(t => ({
       id: t.id,
       name: t.author_name,
-      title: t.title || '',
+      title: [t.role, t.school].filter(Boolean).join(', '),
       image: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.author_name)}`,
       text: t.text,
-      rating: t.rating || 5,
+      rating: parseInt(t.rating) || 5,
       isDynamic: true,
     }))
   ];
@@ -259,22 +259,32 @@ export default function TestimonialsSection() {
           ))}
         </div>
 
-        {/* Submit testimonial button */}
-        <div className="text-center mb-6">
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 bg-secondary/10 hover:bg-secondary/20 text-secondary font-bold px-5 py-2.5 rounded-full text-sm transition-colors"
-          >
-            ✍️ שתפו את הניסיון שלכם
-          </button>
-        </div>
-
         {/* Testimonials */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
           {allTestimonials.map((testimonial, index) => (
             <TestimonialCard key={testimonial.id} testimonial={testimonial} delay={index * 0.1} />
           ))}
         </div>
+
+        {/* Submit testimonial button */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5 }}
+          className="text-center mt-10 mb-2"
+        >
+          <p className="text-sm text-muted-foreground mb-4">יש לכם ניסיון עם המודלים? נשמח לשמוע!</p>
+          <div className="relative inline-flex">
+            <span className="absolute inset-0 rounded-full bg-secondary/40 animate-ping" aria-hidden="true" />
+            <button
+              onClick={() => setShowModal(true)}
+              className="relative inline-flex items-center gap-2.5 bg-secondary hover:bg-secondary/90 active:bg-secondary/80 text-white font-black px-8 py-4 rounded-full text-base shadow-lg hover:shadow-xl transition-all duration-200 touch-manipulation"
+            >
+              ✍️ שתפו את הניסיון שלכם
+            </button>
+          </div>
+        </motion.div>
 
         <AnimatePresence>
           {showModal && <SubmitTestimonialModal onClose={() => setShowModal(false)} />}
