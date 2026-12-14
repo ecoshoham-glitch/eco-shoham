@@ -25,7 +25,7 @@ var CHATBOT_HEADERS = [
   'סדנה', 'אמצעי קשר', 'תאריך'
 ];
 
-// ─── Security ─────────────────────────────────────────────
+// ─── Security ──────────────────────────────────────────────
 
 function validateKey(key) {
   var expected = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
@@ -38,7 +38,7 @@ function unauthorized() {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ─── Helpers ──────────────────────────────────────────────
+// ─── Helpers ───────────────────────────────────────────────
 
 function getOrCreateSheet(name) {
   var ss    = SpreadsheetApp.getActiveSpreadsheet();
@@ -61,7 +61,7 @@ function fail(msg) {
   return jsonOut({ success: false, error: msg });
 }
 
-// ─── Testimonials ──────────────────────────────────────────
+// ─── Testimonials ───────────────────────────────────────────
 
 function saveTestimonial(v) {
   var sheet = getOrCreateSheet('המלצות');
@@ -96,7 +96,7 @@ function updateTestimonialStatus(id, status) {
   return false;
 }
 
-// 'קבוע באתר' מסונן תמיד — לא מוחזר לשום מטרה
+// 'קבוע באתר' מסונן תמיד
 function getTestimonialsByStatus(status) {
   var sheet = getOrCreateSheet('המלצות');
   if (sheet.getLastRow() <= 1) return [];
@@ -121,48 +121,56 @@ function getTestimonialsByStatus(status) {
   return result;
 }
 
-// ─── Registrations ─────────────────────────────────────────
+// ─── Registrations ──────────────────────────────────────────
 
+// קורא את כל הרישומים מ"שמות מתעניינים", חדש ראשון
 function getRegistrations() {
   var sheet = getOrCreateSheet('שמות מתעניינים');
   var last  = sheet.getLastRow();
   if (last <= 1) return [];
-  var allData = sheet.getDataRange().getValues();
-  var headers = allData[0];
 
-  var statusColIdx = headers.indexOf('סטטוס');
-  if (statusColIdx === -1) {
-    statusColIdx = headers.length;
-    sheet.getRange(1, statusColIdx + 1).setValue('סטטוס');
-    sheet.getRange(1, statusColIdx + 1).setFontWeight('bold');
-  }
+  var allData = sheet.getDataRange().getValues();
+  var headers = allData[0].map(function(h) { return String(h || ''); });
 
   var result = [];
   for (var i = allData.length - 1; i >= 1; i--) {
     var row = {};
     for (var j = 0; j < headers.length; j++) {
-      row[String(headers[j])] = String(allData[i][j] || '');
+      if (headers[j]) row[headers[j]] = String(allData[i][j] !== undefined ? allData[i][j] : '');
     }
     row['_rowIndex'] = i + 1;
-    row['_status']   = String(allData[i][statusColIdx] || '');
+    row['_status']   = row['סטטוס'] || '';
     result.push(row);
   }
   return result;
 }
 
-function updateRegistrationStatus(rowIndex, status) {
+// מעדכן עמודות לפי שם כותרת — יוצר עמודה חדשה אם לא קיימת
+function updateRegistrationColumns(rowIndex, columns) {
   var sheet   = getOrCreateSheet('שמות מתעניינים');
-  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  var statusCol = headers.indexOf('סטטוס') + 1;
-  if (statusCol === 0) {
-    statusCol = sheet.getLastColumn() + 1;
-    sheet.getRange(1, statusCol).setValue('סטטוס');
-    sheet.getRange(1, statusCol).setFontWeight('bold');
+  var lastCol = sheet.getLastColumn();
+  var headers = lastCol > 0
+    ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function(h) { return String(h || ''); })
+    : [];
+
+  var colNames = Object.keys(columns);
+  for (var ci = 0; ci < colNames.length; ci++) {
+    var colName = colNames[ci];
+    var idx     = -1;
+    for (var j = 0; j < headers.length; j++) {
+      if (headers[j] === colName) { idx = j; break; }
+    }
+    if (idx === -1) {
+      idx = headers.length;
+      headers.push(colName);
+      sheet.getRange(1, idx + 1).setValue(colName);
+      sheet.getRange(1, idx + 1).setFontWeight('bold');
+    }
+    sheet.getRange(Number(rowIndex), idx + 1).setValue(String(columns[colName] !== undefined ? columns[colName] : ''));
   }
-  sheet.getRange(Number(rowIndex), statusCol).setValue(status);
 }
 
-// ─── Email notifications ───────────────────────────────────
+// ─── Email notifications ────────────────────────────────────
 
 function sendTestimonialEmail(v) {
   try {
@@ -233,7 +241,7 @@ function sendFormEmail(fields, values) {
   }
 }
 
-// ─── doPost ───────────────────────────────────────────────
+// ─── doPost ────────────────────────────────────────────────
 
 function doPost(e) {
   try {
@@ -252,10 +260,12 @@ function doPost(e) {
       return ok({ updated: updateTestimonialStatus(data.id, data.status) });
     }
 
-    // מוגן — עדכון סטטוס רישום
+    // מוגן — עדכון עמודות ברישום (סטטוס / הערות / תאריכים)
+    // data.columns = { 'שם עמודה': 'ערך', ... }
     if (data.type === 'update_registration') {
       if (!validateKey(data.key)) return unauthorized();
-      updateRegistrationStatus(data.rowIndex, data.status);
+      if (!data.rowIndex || !data.columns) return fail('missing rowIndex or columns');
+      updateRegistrationColumns(data.rowIndex, data.columns);
       return ok();
     }
 
@@ -278,7 +288,7 @@ function doPost(e) {
       return ok();
     }
 
-    // ציבורי — טופס רגיל → "שמות מתעניינים" (לא getActiveSheet)
+    // ציבורי — טופס רגיל → "שמות מתעניינים"
     var regSheet = getOrCreateSheet('שמות מתעניינים');
     var fields   = data.fields || [];
     if (regSheet.getLastRow() === 0) {
@@ -300,7 +310,7 @@ function doPost(e) {
   }
 }
 
-// ─── doGet ────────────────────────────────────────────────
+// ─── doGet ─────────────────────────────────────────────────
 
 function doGet(e) {
   var action = e && e.parameter && e.parameter.action;
@@ -326,7 +336,7 @@ function doGet(e) {
   return jsonOut({ status: 'ok' });
 }
 
-// ─── Utils ────────────────────────────────────────────────
+// ─── Utils ─────────────────────────────────────────────────
 
 function authMail() {
   MailApp.sendEmail(NOTIFY_EMAIL, 'בדיקת מייל - ECOShoham', 'בדיקה. אפשר למחוק.');

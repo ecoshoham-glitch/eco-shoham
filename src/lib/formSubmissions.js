@@ -315,9 +315,10 @@ export async function fetchRegistrations(adminKey) {
   }
 }
 
-export async function updateRegistration(rowIndex, status, adminKey) {
+// columns: { 'שם עמודה': 'ערך', ... } — כל עמודה מעודכנת בנפרד
+export async function updateRegistration(rowIndex, columns, adminKey) {
   if (!GOOGLE_SCRIPT_URL) return { ok: false };
-  const payload = { type: 'update_registration', rowIndex, status, key: adminKey || '' };
+  const payload = { type: 'update_registration', rowIndex, columns, key: adminKey || '' };
   try {
     const res = await fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',

@@ -296,73 +296,163 @@ function FormFieldsEditor() {
 
 // ─── Registration card ────────────────────────────────────
 
-const REG_STATUSES = [
-  { label: 'טופל',       active: 'bg-secondary text-white border-secondary',   inactive: 'border-border text-muted-foreground hover:border-secondary/40 hover:text-secondary' },
-  { label: 'חזרתי אליו', active: 'bg-primary text-white border-primary',        inactive: 'border-border text-muted-foreground hover:border-primary/40 hover:text-primary' },
-  { label: 'לא רלוונטי', active: 'bg-muted-foreground text-white border-muted-foreground', inactive: 'border-border text-muted-foreground hover:border-muted-foreground/40' },
-];
+// עמודות שתמיד מופיעות, גם אם לא קיימות עדיין בגיליון
+const ALWAYS_COLS = ['סטטוס', 'סיכום שיחה אחרונה', 'תאריך שיחה אחרונה', 'מתי לחזור'];
+const STATUS_OPTS = ['חדש', 'חזרתי אליו', 'טופל', 'לא רלוונטי'];
 
-function RegistrationCard({ reg, onStatusChange }) {
-  const [busy, setBusy] = useState(null);
-  const name    = [reg['שם פרטי'], reg['שם משפחה']].filter(Boolean).join(' ') || 'ללא שם';
-  const current = reg['_status'] || '';
+const STATUS_ROW_CLASS = {
+  'טופל':       'bg-secondary/5',
+  'לא רלוונטי': 'opacity-60',
+  'חזרתי אליו': 'bg-primary/5',
+};
 
-  const handle = async (label) => {
-    if (busy) return;
-    setBusy(label);
-    await onStatusChange(reg['_rowIndex'], label);
-    setBusy(null);
+function RegistrationRow({ reg, headers, onUpdate }) {
+  const init = () => {
+    const d = {};
+    headers.forEach(h => { d[h] = reg[h] !== undefined ? String(reg[h]) : ''; });
+    return d;
+  };
+  const [local,      setLocal]      = useState(init);
+  const [noteDirty,  setNoteDirty]  = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+  const [savingCol,  setSavingCol]  = useState(null);
+
+  const save = (cols) => onUpdate(reg['_rowIndex'], cols);
+
+  const handleStatus = async (val) => {
+    setLocal(p => ({ ...p, 'סטטוס': val }));
+    setSavingCol('סטטוס');
+    await save({ 'סטטוס': val });
+    setSavingCol(null);
   };
 
-  const details = [
-    { icon: '📱', value: reg['טלפון מורה'] },
-    { icon: '🏫', value: [reg['בית ספר'], reg['עיר']].filter(Boolean).join(', ') },
-    { icon: '✉️', value: reg['מייל'] },
-    { icon: '📦', value: [reg['סוג ערכה'], reg['גודל ערכה']].filter(Boolean).join(' | ') },
-    { icon: '⏰', value: reg['עיתוי'] },
-    { icon: '🎓', value: reg['סדנה'] },
-    { icon: '📅', value: reg['תאריך'] },
-  ].filter(d => d.value);
+  const handleNoteChange = (val) => {
+    setLocal(p => ({ ...p, 'סיכום שיחה אחרונה': val }));
+    setNoteDirty(true);
+  };
 
-  return (
-    <div className={`bg-white rounded-2xl border shadow-sm p-4 transition-colors ${
-      current ? 'border-border/40' : 'border-primary/25 ring-1 ring-primary/10'
-    }`}>
-      <div className="flex items-start justify-between gap-2 mb-3">
-        <div>
-          <p className="font-bold text-primary">{name}</p>
-          {current ? (
-            <span className={`text-xs px-2 py-0.5 rounded-full font-semibold border inline-block mt-0.5 ${
-              current === 'טופל'       ? 'bg-secondary/10 text-secondary border-secondary/20' :
-              current === 'חזרתי אליו' ? 'bg-primary/10 text-primary border-primary/20' :
-                                         'bg-muted text-muted-foreground border-border'
-            }`}>{current}</span>
-          ) : (
-            <span className="text-xs px-2 py-0.5 rounded-full font-semibold border inline-block mt-0.5 bg-accent/10 text-accent border-accent/20">חדש</span>
+  const handleSaveNote = async () => {
+    setSavingNote(true);
+    const today = new Date().toLocaleDateString('he-IL');
+    await save({ 'סיכום שיחה אחרונה': local['סיכום שיחה אחרונה'], 'תאריך שיחה אחרונה': today });
+    setLocal(p => ({ ...p, 'תאריך שיחה אחרונה': today }));
+    setNoteDirty(false);
+    setSavingNote(false);
+  };
+
+  const handleCallbackDate = async (val) => {
+    setLocal(p => ({ ...p, 'מתי לחזור': val }));
+    await save({ 'מתי לחזור': val });
+  };
+
+  const renderCell = (header) => {
+    if (header === 'סטטוס') {
+      return (
+        <div className="flex items-center gap-1 min-w-[120px]">
+          <select
+            value={local['סטטוס'] || 'חדש'}
+            onChange={e => handleStatus(e.target.value)}
+            className="text-xs rounded-lg border border-border px-2 py-1.5 bg-background w-full focus:ring-1 focus:ring-primary focus:outline-none"
+          >
+            {STATUS_OPTS.map(s => <option key={s}>{s}</option>)}
+          </select>
+          {savingCol === 'סטטוס' && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground shrink-0" />}
+        </div>
+      );
+    }
+    if (header === 'סיכום שיחה אחרונה') {
+      return (
+        <div className="min-w-[180px] space-y-1">
+          <textarea
+            value={local['סיכום שיחה אחרונה']}
+            onChange={e => handleNoteChange(e.target.value)}
+            rows={2}
+            placeholder="הערות..."
+            className="w-full text-xs rounded-lg border border-border px-2 py-1 resize-none bg-background focus:ring-1 focus:ring-primary focus:outline-none"
+          />
+          {noteDirty && (
+            <button
+              onClick={handleSaveNote}
+              disabled={savingNote}
+              className="flex items-center gap-1 text-xs bg-primary text-white px-2.5 py-1 rounded-md hover:bg-primary/90 disabled:opacity-60"
+            >
+              {savingNote ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+              שמור
+            </button>
           )}
         </div>
-      </div>
+      );
+    }
+    if (header === 'תאריך שיחה אחרונה') {
+      return <span className="text-xs text-muted-foreground whitespace-nowrap min-w-[90px] block">{local['תאריך שיחה אחרונה']}</span>;
+    }
+    if (header === 'מתי לחזור') {
+      return (
+        <input
+          type="date"
+          value={local['מתי לחזור']}
+          onChange={e => handleCallbackDate(e.target.value)}
+          className="text-xs rounded-lg border border-border px-2 py-1.5 bg-background min-w-[130px] focus:ring-1 focus:ring-primary focus:outline-none"
+        />
+      );
+    }
+    return <span className="text-xs whitespace-nowrap">{local[header]}</span>;
+  };
 
-      <div className="space-y-1 mb-3">
-        {details.map(d => (
-          <div key={d.icon} className="flex items-baseline gap-1.5 text-xs">
-            <span className="shrink-0">{d.icon}</span>
-            <span className="text-foreground/80">{d.value}</span>
-          </div>
-        ))}
-      </div>
+  const rowBg = STATUS_ROW_CLASS[local['סטטוס']] || '';
 
-      <div className="flex gap-1.5 flex-wrap pt-2 border-t border-border/30">
-        {REG_STATUSES.map(opt => (
-          <button key={opt.label} onClick={() => handle(opt.label)} disabled={!!busy}
-            className={`text-xs px-3 py-1.5 rounded-full font-semibold border transition-all ${
-              current === opt.label ? opt.active : opt.inactive
-            }`}>
-            {busy === opt.label
-              ? <Loader2 className="w-3 h-3 animate-spin inline" />
-              : opt.label}
-          </button>
-        ))}
+  return (
+    <tr className={`border-b border-border/30 hover:bg-muted/10 transition-colors ${rowBg}`}>
+      {headers.map(h => (
+        <td key={h} className="py-2 px-3 align-top">
+          {renderCell(h)}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+function RegistrationsTable({ registrations, onUpdate }) {
+  if (registrations.length === 0) {
+    return (
+      <div className="bg-white rounded-2xl p-8 text-center text-muted-foreground border border-border/50">
+        אין רישומים עדיין
+      </div>
+    );
+  }
+
+  const baseHeaders = Object.keys(registrations[0]).filter(k => !k.startsWith('_'));
+  const headers = [...baseHeaders, ...ALWAYS_COLS.filter(c => !baseHeaders.includes(c))];
+
+  return (
+    <div className="bg-white rounded-2xl border border-border/50 shadow-sm overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="min-w-full border-collapse">
+          <thead className="bg-muted/60 border-b border-border">
+            <tr>
+              {headers.map(h => (
+                <th
+                  key={h}
+                  className={`text-right py-2.5 px-3 font-semibold text-xs text-primary whitespace-nowrap ${
+                    ALWAYS_COLS.includes(h) ? 'bg-secondary/10' : ''
+                  }`}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {registrations.map((reg, i) => (
+              <RegistrationRow
+                key={reg['_rowIndex'] ?? i}
+                reg={reg}
+                headers={headers}
+                onUpdate={onUpdate}
+              />
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -445,9 +535,12 @@ export default function AdminPage() {
     setApproved(prev => prev.filter(t => t.id !== id));
   };
 
-  const handleRegStatus = async (rowIndex, status) => {
-    await updateRegistration(rowIndex, status, adminKey);
-    setRegistrations(prev => prev.map(r => r['_rowIndex'] === rowIndex ? { ...r, _status: status } : r));
+  const handleRegUpdate = async (rowIndex, columns) => {
+    await updateRegistration(rowIndex, columns, adminKey);
+    // עדכון אופטימיסטי: מזג את הערכים החדשים לתוך השורה
+    setRegistrations(prev => prev.map(r =>
+      r['_rowIndex'] === rowIndex ? { ...r, ...columns, _status: columns['סטטוס'] ?? r['_status'] } : r
+    ));
   };
 
   const handleAddTeacher = async (e) => {
@@ -708,21 +801,10 @@ export default function AdminPage() {
                   </Button>
                 </div>
 
-                {registrations.length === 0 ? (
-                  <div className="bg-white rounded-2xl p-8 text-center text-muted-foreground border border-border/50">
-                    אין רישומים עדיין
-                  </div>
-                ) : (
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    {registrations.map((reg, i) => (
-                      <RegistrationCard
-                        key={reg['_rowIndex'] ?? i}
-                        reg={reg}
-                        onStatusChange={handleRegStatus}
-                      />
-                    ))}
-                  </div>
-                )}
+                <RegistrationsTable
+                  registrations={registrations}
+                  onUpdate={handleRegUpdate}
+                />
               </>
             )}
           </TabsContent>
