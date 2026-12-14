@@ -257,11 +257,17 @@ function FormFieldsEditor() {
 // ─── Registration card ────────────────────────────────────
 
 // עמודות שתמיד מופיעות, גם אם לא קיימות עדיין בגיליון
-const ALWAYS_COLS = ['סטטוס', 'סיכום שיחה אחרונה', 'תאריך שיחה אחרונה', 'מתי לחזור'];
-const STATUS_OPTS = ['חדש', 'חזרתי אליו', 'טופל', 'לא רלוונטי'];
+const ALWAYS_COLS   = ['סטטוס', 'סיכום שיחה אחרונה', 'הערות נוספות', 'תאריך שיחה אחרונה', 'מתי לחזור'];
+const STATUS_OPTS   = ['חדש', 'חזרתי אליו', 'טופל', 'שולם', 'לא רלוונטי'];
+
+// שדות textarea עם כפתור שמור מפורש
+const NOTE_FIELDS       = new Set(['סיכום שיחה אחרונה', 'הערות נוספות']);
+// שדות טקסט חופשי — נשמרים ב-blur
+const TEXT_INPUT_FIELDS = new Set(['מתי לחזור', 'תאריך שיחה אחרונה']);
 
 const STATUS_ROW_CLASS = {
   'טופל':       'bg-secondary/5',
+  'שולם':       'bg-secondary/10',
   'לא רלוונטי': 'opacity-60',
   'חזרתי אליו': 'bg-primary/5',
 };
@@ -272,10 +278,10 @@ function RegistrationRow({ reg, headers, onUpdate }) {
     headers.forEach(h => { d[h] = reg[h] !== undefined ? String(reg[h]) : ''; });
     return d;
   };
-  const [local,      setLocal]      = useState(init);
-  const [noteDirty,  setNoteDirty]  = useState(false);
-  const [savingNote, setSavingNote] = useState(false);
-  const [savingCol,  setSavingCol]  = useState(null);
+  const [local,       setLocal]       = useState(init);
+  const [dirtyNotes,  setDirtyNotes]  = useState({});
+  const [savingNotes, setSavingNotes] = useState({});
+  const [savingCol,   setSavingCol]   = useState(null);
 
   const save = (cols) => onUpdate(reg['_rowIndex'], cols);
 
@@ -286,76 +292,87 @@ function RegistrationRow({ reg, headers, onUpdate }) {
     setSavingCol(null);
   };
 
-  const handleNoteChange = (val) => {
-    setLocal(p => ({ ...p, 'סיכום שיחה אחרונה': val }));
-    setNoteDirty(true);
+  const handleNoteChange = (field, val) => {
+    setLocal(p => ({ ...p, [field]: val }));
+    setDirtyNotes(p => ({ ...p, [field]: true }));
   };
 
-  const handleSaveNote = async () => {
-    setSavingNote(true);
-    const today = new Date().toLocaleDateString('he-IL');
-    await save({ 'סיכום שיחה אחרונה': local['סיכום שיחה אחרונה'], 'תאריך שיחה אחרונה': today });
-    setLocal(p => ({ ...p, 'תאריך שיחה אחרונה': today }));
-    setNoteDirty(false);
-    setSavingNote(false);
+  const handleSaveNote = async (field) => {
+    setSavingNotes(p => ({ ...p, [field]: true }));
+    const cols = { [field]: local[field] };
+    // שמירת סיכום שיחה מעדכנת גם את תאריך שיחה אחרונה
+    if (field === 'סיכום שיחה אחרונה') {
+      const today = new Date().toLocaleDateString('he-IL');
+      cols['תאריך שיחה אחרונה'] = today;
+      setLocal(p => ({ ...p, 'תאריך שיחה אחרונה': today }));
+    }
+    await save(cols);
+    setDirtyNotes(p => ({ ...p, [field]: false }));
+    setSavingNotes(p => ({ ...p, [field]: false }));
   };
 
-  const handleCallbackDate = async (val) => {
-    setLocal(p => ({ ...p, 'מתי לחזור': val }));
-    await save({ 'מתי לחזור': val });
+  const handleTextBlur = async (field) => {
+    await save({ [field]: local[field] });
   };
 
   const renderCell = (header) => {
     if (header === 'סטטוס') {
+      const cur  = local['סטטוס'] || 'חדש';
+      // אם הסטטוס לא ברשימה — מציג אותו כאפשרות ראשונה מבלי לדרוס
+      const opts = STATUS_OPTS.includes(cur) ? STATUS_OPTS : [cur, ...STATUS_OPTS];
       return (
         <div className="flex items-center gap-1 min-w-[120px]">
           <select
-            value={local['סטטוס'] || 'חדש'}
+            value={cur}
             onChange={e => handleStatus(e.target.value)}
             className="text-xs rounded-lg border border-border px-2 py-1.5 bg-background w-full focus:ring-1 focus:ring-primary focus:outline-none"
           >
-            {STATUS_OPTS.map(s => <option key={s}>{s}</option>)}
+            {opts.map(s => <option key={s}>{s}</option>)}
           </select>
           {savingCol === 'סטטוס' && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground shrink-0" />}
         </div>
       );
     }
-    if (header === 'סיכום שיחה אחרונה') {
+
+    if (NOTE_FIELDS.has(header)) {
+      const dirty  = !!dirtyNotes[header];
+      const saving = !!savingNotes[header];
       return (
         <div className="min-w-[180px] space-y-1">
           <textarea
-            value={local['סיכום שיחה אחרונה']}
-            onChange={e => handleNoteChange(e.target.value)}
+            value={local[header]}
+            onChange={e => handleNoteChange(header, e.target.value)}
             rows={2}
             placeholder="הערות..."
             className="w-full text-xs rounded-lg border border-border px-2 py-1 resize-none bg-background focus:ring-1 focus:ring-primary focus:outline-none"
           />
-          {noteDirty && (
+          {dirty && (
             <button
-              onClick={handleSaveNote}
-              disabled={savingNote}
+              onClick={() => handleSaveNote(header)}
+              disabled={saving}
               className="flex items-center gap-1 text-xs bg-primary text-white px-2.5 py-1 rounded-md hover:bg-primary/90 disabled:opacity-60"
             >
-              {savingNote ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+              {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
               שמור
             </button>
           )}
         </div>
       );
     }
-    if (header === 'תאריך שיחה אחרונה') {
-      return <span className="text-xs text-muted-foreground whitespace-nowrap min-w-[90px] block">{local['תאריך שיחה אחרונה']}</span>;
-    }
-    if (header === 'מתי לחזור') {
+
+    if (TEXT_INPUT_FIELDS.has(header)) {
       return (
         <input
-          type="date"
-          value={local['מתי לחזור']}
-          onChange={e => handleCallbackDate(e.target.value)}
-          className="text-xs rounded-lg border border-border px-2 py-1.5 bg-background min-w-[130px] focus:ring-1 focus:ring-primary focus:outline-none"
+          type="text"
+          value={local[header]}
+          onChange={e => setLocal(p => ({ ...p, [header]: e.target.value }))}
+          onBlur={() => handleTextBlur(header)}
+          placeholder={header === 'מתי לחזור' ? 'למשל: 29/06' : ''}
+          className="text-xs rounded-lg border border-border px-2 py-1.5 bg-background min-w-[110px] focus:ring-1 focus:ring-primary focus:outline-none"
         />
       );
     }
+
     return <span className="text-xs whitespace-nowrap">{local[header]}</span>;
   };
 
