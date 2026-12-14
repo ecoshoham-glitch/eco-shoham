@@ -255,9 +255,9 @@ export async function sendTestimonialToSheet(values) {
   }
 }
 
-export async function updateTestimonialInSheet(id, status) {
+export async function updateTestimonialInSheet(id, status, adminKey) {
   if (!GOOGLE_SCRIPT_URL) return { ok: false, error: 'not configured' };
-  const payload = { type: 'update_testimonial', id, status };
+  const payload = { type: 'update_testimonial', id, status, key: adminKey || '' };
   try {
     const res = await fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
@@ -283,15 +283,51 @@ export async function fetchApprovedTestimonials() {
   }
 }
 
-export async function fetchPendingTestimonials() {
+export async function fetchPendingTestimonials(adminKey) {
   if (!GOOGLE_SCRIPT_URL) return [];
   try {
-    const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=pending`, { redirect: 'follow' });
+    const res = await fetch(
+      `${GOOGLE_SCRIPT_URL}?action=pending&key=${encodeURIComponent(adminKey || '')}`,
+      { redirect: 'follow' }
+    );
     if (!res.ok) return [];
     const data = await res.json();
+    if (data && data.error) return [];
     return Array.isArray(data) ? data : [];
   } catch {
     return [];
+  }
+}
+
+export async function fetchRegistrations(adminKey) {
+  if (!GOOGLE_SCRIPT_URL) return [];
+  try {
+    const res = await fetch(
+      `${GOOGLE_SCRIPT_URL}?action=registrations&key=${encodeURIComponent(adminKey || '')}`,
+      { redirect: 'follow' }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (data && data.error) return [];
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function updateRegistration(rowIndex, status, adminKey) {
+  if (!GOOGLE_SCRIPT_URL) return { ok: false };
+  const payload = { type: 'update_registration', rowIndex, status, key: adminKey || '' };
+  try {
+    const res = await fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+    });
+    return { ok: res.ok };
+  } catch {
+    return { ok: false };
   }
 }
 

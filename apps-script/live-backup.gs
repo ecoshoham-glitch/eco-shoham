@@ -1,16 +1,23 @@
 // ===========================================================
-// Google Apps Script - הדבק את הקוד הזה ב-Google Sheets
+// Google Apps Script — ECOShoham
 // ===========================================================
-// הוראות פריסה:
-// 1. פתח את הגיליון: https://docs.google.com/spreadsheets/d/1ga6RfCoSJBtDmzqU2tSw8TGF5WMSgobw4DU33048-o0/edit
-// 2. לחץ על Extensions > Apps Script
-// 3. מחק את כל הקוד הקיים והדבק את הקוד הזה
-// 4. Deploy > Manage deployments > ערוך (עיפרון) > גרסה: "New version" > Deploy
-//    (ה-URL נשאר זהה — אין צורך לעדכן בקוד האתר)
+// פריסה:
+// 1. פתח הגיליון → Extensions → Apps Script
+// 2. מחק הכל → הדבק → Ctrl+S
+// 3. Deploy → Manage deployments → Edit (עיפרון) → Version: New version → Deploy
+//    ה-URL נשאר זהה
+//
+// הגדרת ADMIN_KEY (פעם אחת):
+// 4. Project Settings (גלגל שיניים) → Script Properties → Add property
+//    Property: ADMIN_KEY   Value: <מחרוזת סודית ארוכה לבחירתך>
 // ===========================================================
 
 var NOTIFY_EMAIL = 'ecoshoham@gmail.com';
-var ADMIN_URL = 'https://ecoshoham.co.il/admin';
+var ADMIN_URL    = 'https://ecoshoham.co.il/admin';
+
+var TESTIMONIAL_HEADERS = [
+  'ID', 'שם', 'תפקיד', 'בית ספר', 'טקסט', 'דירוג', 'סטטוס', 'תאריך', 'נושא'
+];
 
 var CHATBOT_HEADERS = [
   'שם פרטי', 'שם משפחה', 'טלפון מורה', 'בית ספר', 'עיר',
@@ -18,33 +25,43 @@ var CHATBOT_HEADERS = [
   'סדנה', 'אמצעי קשר', 'תאריך'
 ];
 
-var TESTIMONIAL_HEADERS = ['ID', 'שם', 'תפקיד', 'בית ספר', 'טקסט', 'דירוג', 'סטטוס', 'תאריך', 'נושא'];
+// ─── Security ─────────────────────────────────────────────
 
-// ─── Helpers ─────────────────────────────────────────────
+function validateKey(key) {
+  var expected = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
+  return expected && String(key || '') === expected;
+}
+
+function unauthorized() {
+  return ContentService
+    .createTextOutput(JSON.stringify({ success: false, error: 'unauthorized' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ─── Helpers ──────────────────────────────────────────────
 
 function getOrCreateSheet(name) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss    = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName(name);
-  if (!sheet) {
-    sheet = ss.insertSheet(name);
-  }
+  if (!sheet) sheet = ss.insertSheet(name);
   return sheet;
 }
 
-function ok(extra) {
-  var payload = Object.assign({ success: true }, extra || {});
+function jsonOut(value) {
   return ContentService
-    .createTextOutput(JSON.stringify(payload))
+    .createTextOutput(JSON.stringify(value))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+function ok(extra) {
+  return jsonOut(Object.assign({ success: true }, extra || {}));
 }
 
 function fail(msg) {
-  return ContentService
-    .createTextOutput(JSON.stringify({ success: false, error: msg }))
-    .setMimeType(ContentService.MimeType.JSON);
+  return jsonOut({ success: false, error: msg });
 }
 
-// ─── Testimonials ─────────────────────────────────────────
+// ─── Testimonials ──────────────────────────────────────────
 
 function saveTestimonial(v) {
   var sheet = getOrCreateSheet('המלצות');
@@ -56,101 +73,145 @@ function saveTestimonial(v) {
   sheet.appendRow([
     id,
     v.author_name || '',
-    v.role || '',
-    v.school || '',
-    v.text || '',
+    v.role        || '',
+    v.school      || '',
+    v.text        || '',
     Number(v.rating) || 5,
     'ממתין',
     new Date().toLocaleString('he-IL'),
-    v.topic || ''
+    v.topic       || ''
   ]);
   return id;
 }
 
 function updateTestimonialStatus(id, status) {
   var sheet = getOrCreateSheet('המלצות');
-  var data = sheet.getDataRange().getValues();
+  var data  = sheet.getDataRange().getValues();
   for (var i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(id)) {
-      sheet.getRange(i + 1, 7).setValue(status); // column G = סטטוס
+      sheet.getRange(i + 1, 7).setValue(status);
       return true;
     }
   }
   return false;
 }
 
+// 'קבוע באתר' מסונן תמיד — לא מוחזר לשום מטרה
 function getTestimonialsByStatus(status) {
   var sheet = getOrCreateSheet('המלצות');
   if (sheet.getLastRow() <= 1) return [];
-  var data = sheet.getDataRange().getValues();
+  var data   = sheet.getDataRange().getValues();
   var result = [];
   for (var i = 1; i < data.length; i++) {
-    if (!status || data[i][6] === status) {
-      result.push({
-        id: String(data[i][0]),
-        author_name: String(data[i][1] || ''),
-        role: String(data[i][2] || ''),
-        school: String(data[i][3] || ''),
-        text: String(data[i][4] || ''),
-        rating: Number(data[i][5]) || 5,
-        status: String(data[i][6] || ''),
-        created_date: String(data[i][7] || ''),
-        topic: String(data[i][8] || '')
-      });
-    }
+    var rowStatus = String(data[i][6] || '');
+    if (rowStatus === 'קבוע באתר') continue;
+    if (status && rowStatus !== status) continue;
+    result.push({
+      id:           String(data[i][0] || ''),
+      author_name:  String(data[i][1] || ''),
+      role:         String(data[i][2] || ''),
+      school:       String(data[i][3] || ''),
+      text:         String(data[i][4] || ''),
+      rating:       Number(data[i][5]) || 5,
+      status:       rowStatus,
+      created_date: String(data[i][7] || ''),
+      topic:        String(data[i][8] || '')
+    });
   }
   return result;
 }
 
+// ─── Registrations ─────────────────────────────────────────
+
+function getRegistrations() {
+  var sheet = getOrCreateSheet('שמות מתעניינים');
+  var last  = sheet.getLastRow();
+  if (last <= 1) return [];
+  var allData = sheet.getDataRange().getValues();
+  var headers = allData[0];
+
+  var statusColIdx = headers.indexOf('סטטוס');
+  if (statusColIdx === -1) {
+    statusColIdx = headers.length;
+    sheet.getRange(1, statusColIdx + 1).setValue('סטטוס');
+    sheet.getRange(1, statusColIdx + 1).setFontWeight('bold');
+  }
+
+  var result = [];
+  for (var i = allData.length - 1; i >= 1; i--) {
+    var row = {};
+    for (var j = 0; j < headers.length; j++) {
+      row[String(headers[j])] = String(allData[i][j] || '');
+    }
+    row['_rowIndex'] = i + 1;
+    row['_status']   = String(allData[i][statusColIdx] || '');
+    result.push(row);
+  }
+  return result;
+}
+
+function updateRegistrationStatus(rowIndex, status) {
+  var sheet   = getOrCreateSheet('שמות מתעניינים');
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var statusCol = headers.indexOf('סטטוס') + 1;
+  if (statusCol === 0) {
+    statusCol = sheet.getLastColumn() + 1;
+    sheet.getRange(1, statusCol).setValue('סטטוס');
+    sheet.getRange(1, statusCol).setFontWeight('bold');
+  }
+  sheet.getRange(Number(rowIndex), statusCol).setValue(status);
+}
+
+// ─── Email notifications ───────────────────────────────────
+
 function sendTestimonialEmail(v) {
   try {
     var name = v.author_name || 'לא צוין';
-    var subject = '✍️ המלצה חדשה ממתינה לאישור – ' + name;
-    var body = [
-      'התקבלה המלצה חדשה באתר ECOShoham:',
-      '',
-      'שם: ' + name,
-      'תפקיד: ' + (v.role || 'לא צוין'),
-      'בית ספר: ' + (v.school || 'לא צוין'),
-      'נושא: ' + (v.topic || 'לא צוין'),
-      'דירוג: ' + (Number(v.rating) || 5) + '/5',
-      '',
-      'ההמלצה:',
-      v.text || '',
-      '',
-      'לאישור / דחייה: ' + ADMIN_URL,
-      'תאריך: ' + new Date().toLocaleString('he-IL'),
-    ].join('\n');
-    MailApp.sendEmail(NOTIFY_EMAIL, subject, body);
+    MailApp.sendEmail(
+      NOTIFY_EMAIL,
+      '✍️ המלצה חדשה ממתינה לאישור – ' + name,
+      [
+        'התקבלה המלצה חדשה באתר ECOShoham:', '',
+        'שם: '      + name,
+        'תפקיד: '   + (v.role   || 'לא צוין'),
+        'בית ספר: ' + (v.school || 'לא צוין'),
+        'נושא: '    + (v.topic  || 'לא צוין'),
+        'דירוג: '   + (Number(v.rating) || 5) + '/5',
+        '',
+        'ההמלצה:',
+        v.text || '',
+        '',
+        'לאישור / דחייה: ' + ADMIN_URL,
+        'תאריך: ' + new Date().toLocaleString('he-IL'),
+      ].join('\n')
+    );
   } catch (err) {
     Logger.log('Testimonial email failed: ' + err);
   }
 }
 
-// ─── Registration form ────────────────────────────────────
-
 function sendEmailNotification(v) {
   try {
     var fullName = ((v.firstName || '') + ' ' + (v.lastName || '')).trim() || 'לא צוין';
-    var subject = '📋 פנייה חדשה מהבוט - ' + fullName;
-    var body = [
-      'פנייה חדשה מהבוט באתר ECOShoham:',
-      '',
-      'שם: ' + fullName,
-      'טלפון: ' + (v.teacherPhone || 'לא צוין'),
-      'בית ספר: ' + (v.school || 'לא צוין') + (v.schoolCity ? ', ' + v.schoolCity : ''),
-      v.institutionCode ? 'סמל מוסד: ' + v.institutionCode : '',
-      v.schoolEmail ? 'מייל: ' + v.schoolEmail : '',
-      'ערכה: ' + (v.kitType || 'לא צוין') + (v.kitSize ? ' | ' + v.kitSize : ''),
-      'עיתוי: ' + (v.timing || 'לא צוין'),
-      v.workshop ? 'סדנה: ' + v.workshop : '',
-      'אמצעי קשר: ' + (v.contactMethod || 'לא צוין'),
-      '',
-      'תאריך: ' + new Date().toLocaleString('he-IL'),
-    ].filter(function(line) { return line !== ''; }).join('\n');
-    MailApp.sendEmail(NOTIFY_EMAIL, subject, body);
+    MailApp.sendEmail(
+      NOTIFY_EMAIL,
+      '📋 פנייה חדשה מהבוט - ' + fullName,
+      [
+        'פנייה חדשה מהבוט באתר ECOShoham:', '',
+        'שם: '        + fullName,
+        'טלפון: '     + (v.teacherPhone  || 'לא צוין'),
+        'בית ספר: '   + (v.school        || 'לא צוין') + (v.schoolCity ? ', ' + v.schoolCity : ''),
+        v.institutionCode ? 'סמל מוסד: ' + v.institutionCode : '',
+        v.schoolEmail     ? 'מייל: '      + v.schoolEmail      : '',
+        'ערכה: '      + (v.kitType       || 'לא צוין') + (v.kitSize ? ' | ' + v.kitSize : ''),
+        'עיתוי: '     + (v.timing        || 'לא צוין'),
+        v.workshop    ? 'סדנה: '         + v.workshop         : '',
+        'אמצעי קשר: ' + (v.contactMethod || 'לא צוין'),
+        '', 'תאריך: ' + new Date().toLocaleString('he-IL'),
+      ].filter(function(l) { return l !== ''; }).join('\n')
+    );
   } catch (err) {
-    Logger.log('Email notification failed: ' + err);
+    Logger.log('Chatbot email failed: ' + err);
   }
 }
 
@@ -158,8 +219,7 @@ function sendFormEmail(fields, values) {
   try {
     var lines = ['רישום חדש מהטופס באתר ECOShoham:', ''];
     fields.forEach(function(f) {
-      var val = (values && values[f.id]) ? values[f.id] : '';
-      lines.push(f.label + ': ' + (val || 'לא צוין'));
+      lines.push(f.label + ': ' + ((values && values[f.id]) || 'לא צוין'));
     });
     lines.push('', 'תאריך: ' + new Date().toLocaleString('he-IL'));
     var name = ((values && values.firstName) || '') + ' ' + ((values && values.lastName) || '');
@@ -169,7 +229,7 @@ function sendFormEmail(fields, values) {
       lines.join('\n')
     );
   } catch (err) {
-    Logger.log('Form email notification failed: ' + err);
+    Logger.log('Form email failed: ' + err);
   }
 }
 
@@ -179,20 +239,27 @@ function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
 
-    // --- המלצה חדשה ---
+    // ציבורי — המלצה חדשה
     if (data.type === 'testimonial') {
       saveTestimonial(data.values || {});
       sendTestimonialEmail(data.values || {});
       return ok();
     }
 
-    // --- עדכון סטטוס המלצה ---
+    // מוגן — עדכון סטטוס המלצה
     if (data.type === 'update_testimonial') {
-      var updated = updateTestimonialStatus(data.id, data.status);
-      return ok({ updated: updated });
+      if (!validateKey(data.key)) return unauthorized();
+      return ok({ updated: updateTestimonialStatus(data.id, data.status) });
     }
 
-    // --- טופס בוט ---
+    // מוגן — עדכון סטטוס רישום
+    if (data.type === 'update_registration') {
+      if (!validateKey(data.key)) return unauthorized();
+      updateRegistrationStatus(data.rowIndex, data.status);
+      return ok();
+    }
+
+    // ציבורי — בוט → "פניות בוט"
     if (data.type === 'chatbot') {
       var chatSheet = getOrCreateSheet('פניות בוט');
       if (chatSheet.getLastRow() === 0) {
@@ -211,19 +278,20 @@ function doPost(e) {
       return ok();
     }
 
-    // --- טופס רגיל ---
-    var mainSheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
-    var fields = data.fields || [];
-    if (mainSheet.getLastRow() === 0) {
-      var headers = fields.map(function(f) { return f.label; });
-      headers.push('תאריך הגשה');
-      mainSheet.appendRow(headers);
+    // ציבורי — טופס רגיל → "שמות מתעניינים" (לא getActiveSheet)
+    var regSheet = getOrCreateSheet('שמות מתעניינים');
+    var fields   = data.fields || [];
+    if (regSheet.getLastRow() === 0) {
+      var hdrs = fields.map(function(f) { return f.label; });
+      hdrs.push('תאריך הגשה');
+      regSheet.appendRow(hdrs);
+      regSheet.getRange(1, 1, 1, hdrs.length).setFontWeight('bold');
     }
     var row = fields.map(function(f) {
       return (data.values && data.values[f.id]) ? data.values[f.id] : '';
     });
     row.push(new Date().toLocaleString('he-IL'));
-    mainSheet.appendRow(row);
+    regSheet.appendRow(row);
     sendFormEmail(fields, data.values);
     return ok();
 
@@ -235,36 +303,31 @@ function doPost(e) {
 // ─── doGet ────────────────────────────────────────────────
 
 function doGet(e) {
-  var P = PropertiesService.getScriptProperties();
   var action = e && e.parameter && e.parameter.action;
+  var key    = e && e.parameter && e.parameter.key;
 
-  // המלצות מאושרות — לאתר הציבורי
+  // ציבורי — מאושרות בלבד
   if (action === 'testimonials') {
-    var approved = getTestimonialsByStatus('מאושר');
-    return ContentService
-      .createTextOutput(JSON.stringify(approved))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonOut(getTestimonialsByStatus('מאושר'));
   }
 
-  // המלצות ממתינות — ללוח הניהול
+  // מוגן — ממתינות
   if (action === 'pending') {
-    var pending = getTestimonialsByStatus('ממתין');
-    return ContentService
-      .createTextOutput(JSON.stringify(pending))
-      .setMimeType(ContentService.MimeType.JSON);
+    if (!validateKey(key)) return unauthorized();
+    return jsonOut(getTestimonialsByStatus('ממתין'));
   }
 
-  // בדיקת תקינות
-  return ContentService
-    .createTextOutput(JSON.stringify({
-      status: 'ok',
-      mail: P.getProperty('mailStatus')
-    }))
-    .setMimeType(ContentService.MimeType.JSON);
+  // מוגן — רישומים
+  if (action === 'registrations') {
+    if (!validateKey(key)) return unauthorized();
+    return jsonOut(getRegistrations());
+  }
+
+  return jsonOut({ status: 'ok' });
 }
 
 // ─── Utils ────────────────────────────────────────────────
 
 function authMail() {
-  MailApp.sendEmail(NOTIFY_EMAIL, 'בדיקת הרשאת מייל - ECOShoham', 'בדיקה. אפשר למחוק.');
+  MailApp.sendEmail(NOTIFY_EMAIL, 'בדיקת מייל - ECOShoham', 'בדיקה. אפשר למחוק.');
 }
