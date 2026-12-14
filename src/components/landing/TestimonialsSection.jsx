@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { fetchApprovedTestimonials } from '@/lib/formSubmissions';
-import SubmitTestimonialModal from './SubmitTestimonialModal';
+import TestimonialForm from './TestimonialForm';
 import { FileText, ExternalLink, Building2, Star, Quote } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
@@ -86,10 +86,17 @@ function TestimonialCard({ testimonial, delay }) {
       <div className="relative bg-white rounded-2xl sm:rounded-3xl shadow-md hover:shadow-lg transition-all duration-300 border border-border/50 hover:border-secondary/30 p-4 sm:p-6 h-full flex flex-col">
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-secondary via-accent to-primary rounded-t-2xl sm:rounded-t-3xl" />
         <Quote className="w-6 h-6 sm:w-8 sm:h-8 text-accent/30 mb-2 sm:mb-3" />
-        <div className="flex gap-0.5 sm:gap-1 mb-3 sm:mb-4">
-          {[...Array(testimonial.rating)].map((_, i) => (
-            <Star key={i} className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-accent text-accent" />
-          ))}
+        <div className="flex items-center gap-2 mb-3 sm:mb-4 flex-wrap">
+          <div className="flex gap-0.5 sm:gap-1">
+            {[...Array(testimonial.rating)].map((_, i) => (
+              <Star key={i} className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-accent text-accent" />
+            ))}
+          </div>
+          {testimonial.topic && (
+            <span className="text-xs bg-secondary/10 text-secondary px-2 py-0.5 rounded-full font-semibold border border-secondary/20">
+              {testimonial.topic}
+            </span>
+          )}
         </div>
         <p className="text-foreground/80 leading-relaxed mb-4 sm:mb-6 flex-1 text-xs sm:text-sm">
           "{testimonial.text}"
@@ -111,7 +118,6 @@ function TestimonialCard({ testimonial, delay }) {
 
 export default function TestimonialsSection() {
   const [dynamicTestimonials, setDynamicTestimonials] = useState([]);
-  const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
     fetchApprovedTestimonials().then(setDynamicTestimonials);
@@ -126,6 +132,7 @@ export default function TestimonialsSection() {
       image: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.author_name)}`,
       text: t.text,
       rating: parseInt(t.rating) || 5,
+      topic: t.topic || '',
       isDynamic: true,
     }))
   ];
@@ -266,29 +273,25 @@ export default function TestimonialsSection() {
           ))}
         </div>
 
-        {/* Submit testimonial button */}
+        {/* Inline testimonial form */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="text-center mt-10 mb-2"
+          transition={{ duration: 0.6 }}
+          className="mt-12 rounded-3xl overflow-hidden border border-secondary/20 shadow-lg"
         >
-          <p className="text-sm text-muted-foreground mb-4">יש לכם ניסיון עם המודלים? נשמח לשמוע!</p>
-          <div className="relative inline-flex">
-            <span className="absolute inset-0 rounded-full bg-secondary/40 animate-ping" aria-hidden="true" />
-            <button
-              onClick={() => setShowModal(true)}
-              className="relative inline-flex items-center gap-2.5 bg-secondary hover:bg-secondary/90 active:bg-secondary/80 text-white font-black px-8 py-4 rounded-full text-base shadow-lg hover:shadow-xl transition-all duration-200 touch-manipulation"
-            >
-              ✍️ שתפו את הניסיון שלכם
-            </button>
+          <div className="bg-gradient-to-br from-primary via-primary/90 to-secondary/80 px-6 sm:px-10 py-8 text-center text-white">
+            <p className="text-secondary/70 font-semibold text-sm mb-1 tracking-wide uppercase">המלצה</p>
+            <h3 className="text-2xl sm:text-3xl font-black mb-2">לימדתם עם ערכות ECOShoham? ספרו לנו!</h3>
+            <p className="text-white/80 text-sm sm:text-base max-w-lg mx-auto">
+              ההמלצה שלכם מסייעת למורים נוספים ברחבי הארץ לגלות את הערכות ולשפר את ההוראה
+            </p>
+          </div>
+          <div className="bg-muted/30 px-6 sm:px-10 py-8">
+            <TestimonialForm />
           </div>
         </motion.div>
-
-        <AnimatePresence>
-          {showModal && <SubmitTestimonialModal onClose={() => setShowModal(false)} />}
-        </AnimatePresence>
 
         <motion.div
           initial={{ opacity: 0 }}

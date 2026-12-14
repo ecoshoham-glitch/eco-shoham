@@ -15,6 +15,7 @@ const TeacherCommunity = lazy(() => import('@/pages/TeacherCommunity.jsx'));
 const AdminPage = lazy(() => import('@/pages/AdminPage.jsx'));
 const SiteEditor = lazy(() => import('@/pages/SiteEditor'));
 const Resources = lazy(() => import('@/pages/Resources'));
+const RecommendPage = lazy(() => import('@/pages/RecommendPage'));
 
 
 function ScrollToTop() {
@@ -38,6 +39,7 @@ function AppRoutes() {
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/editor" element={<SiteEditor />} />
           <Route path="/resources" element={<Resources />} />
+          <Route path="/recommend" element={<RecommendPage />} />
           <Route path="*" element={<PageNotFound />} />
         </Routes>
       </Suspense >

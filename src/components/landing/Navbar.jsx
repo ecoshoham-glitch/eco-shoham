@@ -91,6 +91,17 @@ export default function Navbar() {
             );
           })}
 
+          {/* Recommend CTA — desktop */}
+          <div className="relative inline-flex flex-shrink-0">
+            <span className="absolute inset-0 rounded-full bg-secondary/35 animate-ping pointer-events-none" aria-hidden="true" />
+            <a
+              href="/recommend"
+              className="relative inline-flex items-center gap-1.5 bg-secondary hover:bg-secondary/90 text-white font-bold px-4 py-2 rounded-full text-sm shadow-md transition-all whitespace-nowrap"
+            >
+              המליצו עלינו ⭐
+            </a>
+          </div>
+
           {user ? (
             <>
               <a
@@ -149,13 +160,25 @@ export default function Navbar() {
             </a>
           </div>
 
-          <button
-            type="button"
-            className="p-3 -m-1 rounded-xl hover:bg-muted active:bg-muted/80 transition-colors touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
-            onClick={() => setMobileOpen(!mobileOpen)}
-          >
-            {mobileOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Recommend CTA — ליד ההמבורגר בנייד */}
+            <div className="relative inline-flex">
+              <span className="absolute inset-0 rounded-full bg-secondary/35 animate-ping pointer-events-none" aria-hidden="true" />
+              <a
+                href="/recommend"
+                className="relative inline-flex items-center gap-1 bg-secondary hover:bg-secondary/90 text-white font-bold px-3 py-1.5 rounded-full text-xs shadow-md transition-all whitespace-nowrap touch-manipulation"
+              >
+                המליצו ⭐
+              </a>
+            </div>
+            <button
+              type="button"
+              className="p-3 -m-1 rounded-xl hover:bg-muted active:bg-muted/80 transition-colors touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
+              onClick={() => setMobileOpen(!mobileOpen)}
+            >
+              {mobileOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -169,6 +192,14 @@ export default function Navbar() {
             className="xl:hidden bg-background border-t border-border"
           >
             <div className="px-4 py-4 space-y-3">
+              {/* Recommend CTA — בתפריט המקופל */}
+              <a
+                href="/recommend"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center gap-2 bg-secondary text-white font-black py-3 rounded-2xl text-lg shadow-md touch-manipulation"
+              >
+                המליצו עלינו ⭐
+              </a>
               {navLinks.map((link) => {
                 const isActive = link.activeWhen ? link.activeWhen(window.location.pathname) : false;
                 return (

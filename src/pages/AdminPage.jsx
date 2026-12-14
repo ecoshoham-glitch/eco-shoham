@@ -670,7 +670,14 @@ export default function AdminPage() {
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div>
-                        <p className="font-bold text-primary">{item.author_name}</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-bold text-primary">{item.author_name}</p>
+                          {item.topic && (
+                            <span className="text-xs bg-secondary/10 text-secondary px-2 py-0.5 rounded-full font-semibold border border-secondary/20">
+                              {item.topic}
+                            </span>
+                          )}
+                        </div>
                         {(item.role || item.school) && (
                           <p className="text-xs text-muted-foreground">
                             {[item.role, item.school].filter(Boolean).join(' · ')}
@@ -719,7 +726,14 @@ export default function AdminPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {approved.map(item => (
                 <div key={item.id} className="bg-white rounded-2xl border border-secondary/20 shadow-sm p-4">
-                  <Badge className="bg-secondary/10 text-secondary border-secondary/20 text-xs mb-2">מפורסם</Badge>
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <Badge className="bg-secondary/10 text-secondary border-secondary/20 text-xs">מפורסם</Badge>
+                    {item.topic && (
+                      <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-semibold border border-primary/20">
+                        {item.topic}
+                      </span>
+                    )}
+                  </div>
                   <p className="font-bold text-primary text-sm">{item.author_name}</p>
                   {(item.role || item.school) && (
                     <p className="text-xs text-muted-foreground mb-1">

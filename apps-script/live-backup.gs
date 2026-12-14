@@ -18,7 +18,7 @@ var CHATBOT_HEADERS = [
   'סדנה', 'אמצעי קשר', 'תאריך'
 ];
 
-var TESTIMONIAL_HEADERS = ['ID', 'שם', 'תפקיד', 'בית ספר', 'טקסט', 'דירוג', 'סטטוס', 'תאריך'];
+var TESTIMONIAL_HEADERS = ['ID', 'שם', 'תפקיד', 'בית ספר', 'טקסט', 'דירוג', 'סטטוס', 'תאריך', 'נושא'];
 
 // ─── Helpers ─────────────────────────────────────────────
 
@@ -61,7 +61,8 @@ function saveTestimonial(v) {
     v.text || '',
     Number(v.rating) || 5,
     'ממתין',
-    new Date().toLocaleString('he-IL')
+    new Date().toLocaleString('he-IL'),
+    v.topic || ''
   ]);
   return id;
 }
@@ -93,7 +94,8 @@ function getTestimonialsByStatus(status) {
         text: String(data[i][4] || ''),
         rating: Number(data[i][5]) || 5,
         status: String(data[i][6] || ''),
-        created_date: String(data[i][7] || '')
+        created_date: String(data[i][7] || ''),
+        topic: String(data[i][8] || '')
       });
     }
   }
@@ -110,6 +112,7 @@ function sendTestimonialEmail(v) {
       'שם: ' + name,
       'תפקיד: ' + (v.role || 'לא צוין'),
       'בית ספר: ' + (v.school || 'לא צוין'),
+      'נושא: ' + (v.topic || 'לא צוין'),
       'דירוג: ' + (Number(v.rating) || 5) + '/5',
       '',
       'ההמלצה:',
