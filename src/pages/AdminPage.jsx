@@ -9,12 +9,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
   CheckCircle2, XCircle, Star, Loader2, ShieldCheck, ShieldAlert,
   Home, Pencil, LogIn, Eye, EyeOff, UserPlus, Trash2, Download,
-  FileSpreadsheet, Settings, Key, ChevronRight, ChevronLeft,
+  Settings, Key, ChevronRight, ChevronLeft,
 } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import {
-  getSubmissions, clearSubmissions, deleteSubmission, exportToExcel,
-  getFormFields, saveFormFields, resetFormFields,
+  getFormFields, saveFormFields,
   fetchPendingTestimonials, fetchApprovedTestimonials,
   updateTestimonialInSheet, fetchRegistrations, updateRegistration,
 } from '@/lib/formSubmissions';
@@ -157,72 +156,33 @@ function LoginForm({ onLogin }) {
 
 // ─── Form submissions (localStorage) ─────────────────────
 
-function FormSubmissionsSection() {
-  const [submissions, setSubmissions] = useState([]);
-  const [fields,      setFields]      = useState([]);
+// ─── CSV download (registrations from Google Sheet) ──────
 
-  useEffect(() => { setSubmissions(getSubmissions()); setFields(getFormFields()); }, []);
+function downloadRegistrationsCSV(registrations) {
+  if (!registrations.length) return;
 
-  return (
-    <section className="bg-white rounded-2xl border border-border/50 shadow-sm p-6">
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <FileSpreadsheet className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-black text-primary">נתוני טפסים מקומיים ({submissions.length})</h2>
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" className="gap-1.5 rounded-full bg-secondary hover:bg-secondary/90"
-            onClick={() => exportToExcel(submissions, fields)} disabled={!submissions.length}>
-            <Download className="w-4 h-4" />הורד אקסל
-          </Button>
-          {submissions.length > 0 && (
-            <Button size="sm" variant="outline"
-              className="gap-1.5 rounded-full border-destructive/40 text-destructive hover:bg-destructive/5"
-              onClick={() => { if (confirm('למחוק הכל?')) { clearSubmissions(); setSubmissions([]); } }}>
-              <Trash2 className="w-4 h-4" />נקה הכל
-            </Button>
-          )}
-        </div>
-      </div>
-      {submissions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">עדיין לא התקבלו נתונים.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-right py-2 px-2 font-bold text-primary">#</th>
-                {fields.slice(0,5).map(f => (
-                  <th key={f.id} className="text-right py-2 px-2 font-bold text-primary whitespace-nowrap">{f.label}</th>
-                ))}
-                <th className="text-right py-2 px-2 font-bold text-primary">תאריך</th>
-                <th className="py-2 px-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {submissions.slice(0,50).map((sub, i) => (
-                <tr key={sub.id} className="border-b border-border/30 hover:bg-muted/20 group">
-                  <td className="py-2 px-2 text-muted-foreground">{i+1}</td>
-                  {fields.slice(0,5).map(f => (
-                    <td key={f.id} className="py-2 px-2 whitespace-nowrap">{sub[f.id] || '-'}</td>
-                  ))}
-                  <td className="py-2 px-2 text-muted-foreground whitespace-nowrap">
-                    {sub.submittedAt ? new Date(sub.submittedAt).toLocaleDateString('he-IL') : '-'}
-                  </td>
-                  <td className="py-2 px-2">
-                    <button onClick={() => setSubmissions(deleteSubmission(sub.id))}
-                      className="opacity-0 group-hover:opacity-100 text-destructive p-1 rounded-lg hover:bg-destructive/10 transition-opacity">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
+  const baseHeaders = Object.keys(registrations[0]).filter(k => !k.startsWith('_'));
+  const headers = [...baseHeaders, ...ALWAYS_COLS.filter(c => !baseHeaders.includes(c))];
+
+  // UTF-8 BOM so Excel opens Hebrew correctly
+  let csv = '﻿';
+  csv += headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(',') + '\n';
+  registrations.forEach(reg => {
+    csv += headers.map(h => {
+      const v = reg[h] !== undefined ? String(reg[h]) : '';
+      return `"${v.replace(/"/g, '""')}"`;
+    }).join(',') + '\n';
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `registrations-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 // ─── Form fields editor ───────────────────────────────────
@@ -795,10 +755,18 @@ export default function AdminPage() {
                       {untreatedCount} לא טופלו
                     </Badge>
                   )}
-                  <Button size="sm" variant="outline" className="rounded-full gap-1.5 mr-auto text-xs"
-                    onClick={() => loadRegistrations(adminKey)}>
-                    ↻ רענן
-                  </Button>
+                  <div className="flex gap-2 mr-auto">
+                    <Button size="sm" variant="outline" className="rounded-full gap-1.5 text-xs"
+                      onClick={() => loadRegistrations(adminKey)}>
+                      ↻ רענן
+                    </Button>
+                    <Button size="sm"
+                      className="rounded-full gap-1.5 text-xs bg-secondary hover:bg-secondary/90"
+                      disabled={!registrations.length}
+                      onClick={() => downloadRegistrationsCSV(registrations)}>
+                      <Download className="w-3.5 h-3.5" />הורד אקסל
+                    </Button>
+                  </div>
                 </div>
 
                 <RegistrationsTable
@@ -811,7 +779,6 @@ export default function AdminPage() {
 
           {/* ════════ Tab: הגדרות ════════ */}
           <TabsContent value="settings" className="mt-6 space-y-8">
-            <FormSubmissionsSection />
             <FormFieldsEditor />
 
             {/* Teachers */}
