@@ -20,7 +20,7 @@ export default function RecommendPage() {
             ⭐ שתפו את הניסיון שלכם
           </span>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-4 leading-tight">
-            לימדתם עם ערכות ECOShoham?<br className="hidden sm:block" /> ספרו לנו!
+            אין חכם כבעל ניסיון.<br className="hidden sm:block" /> שתפו את שלכם ⭐
           </h1>
           <p className="text-white/80 text-base sm:text-lg max-w-xl mx-auto">
             ההמלצה שלכם מסייעת למורים נוספים ברחבי הארץ לגלות את הערכות ולשפר את ההוראה

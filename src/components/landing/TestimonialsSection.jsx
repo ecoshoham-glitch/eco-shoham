@@ -283,7 +283,7 @@ export default function TestimonialsSection() {
         >
           <div className="bg-gradient-to-br from-primary via-primary/90 to-secondary/80 px-6 sm:px-10 py-8 text-center text-white">
             <p className="text-secondary/70 font-semibold text-sm mb-1 tracking-wide uppercase">המלצה</p>
-            <h3 className="text-2xl sm:text-3xl font-black mb-2">לימדתם עם ערכות ECOShoham? ספרו לנו!</h3>
+            <h3 className="text-2xl sm:text-3xl font-black mb-2">אין חכם כבעל ניסיון. שתפו את שלכם ⭐</h3>
             <p className="text-white/80 text-sm sm:text-base max-w-lg mx-auto">
               ההמלצה שלכם מסייעת למורים נוספים ברחבי הארץ לגלות את הערכות ולשפר את ההוראה
             </p>

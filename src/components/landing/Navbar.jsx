@@ -98,7 +98,7 @@ export default function Navbar() {
               href="/recommend"
               className="relative inline-flex items-center gap-1.5 bg-secondary hover:bg-secondary/90 text-white font-bold px-4 py-2 rounded-full text-sm shadow-md transition-all whitespace-nowrap"
             >
-              המליצו עלינו ⭐
+              שתפו את הניסיון ⭐
             </a>
           </div>
 
@@ -198,7 +198,7 @@ export default function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-center gap-2 bg-secondary text-white font-black py-3 rounded-2xl text-lg shadow-md touch-manipulation"
               >
-                המליצו עלינו ⭐
+                שתפו את הניסיון ⭐
               </a>
               {navLinks.map((link) => {
                 const isActive = link.activeWhen ? link.activeWhen(window.location.pathname) : false;
