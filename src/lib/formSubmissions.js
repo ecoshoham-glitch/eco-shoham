@@ -27,9 +27,9 @@ const DEFAULT_FIELDS = [
     'בשתי הערכות'
   ]},
   { id: 'timing', label: 'למתי צריכים את הערכה', type: 'select', required: false, placeholder: 'בחרו מועד', options: [
-    'לשבוע הראשון של תשפ״ז',
-    'מיד אחרי סוכות',
-    'עד חנוכה'
+    'עוד חודש וחצי',
+    'עד פסח',
+    'לקראת הבגרות (מיד אחרי פסח)'
   ]},
   { id: 'payment', label: 'צורת תשלום', type: 'select', required: false, placeholder: 'בחרו צורת תשלום', options: [
     'דרך גפ״ן',
